@@ -212,6 +212,17 @@ function PurchasesTab({ me }: { me: NiloMe | null }) {
             </div>
           </CardHeader>
           <CardContent className="space-y-3 px-4 sm:px-6">
+            {inv.status === "approved" && inv.checks.some((c) => c.level === "note") && (
+              <div className="rounded-md border border-amber-200 bg-amber-50/60 p-3 text-sm">
+                <ul className="list-disc pl-5">
+                  {inv.checks
+                    .filter((c) => c.level === "note")
+                    .map((c) => (
+                      <li key={c.reason}>{c.reason}</li>
+                    ))}
+                </ul>
+              </div>
+            )}
             {inv.status === "pending_approval" && (
               <div className="rounded-md border border-amber-300 bg-amber-50 p-3 text-sm">
                 <ul className="list-disc pl-5">

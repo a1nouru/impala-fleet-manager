@@ -1,5 +1,7 @@
 // Decides what happens to an uploaded supplier invoice before any QR label exists.
-// block: can never be accepted. flag: an approver must sign off. Clean: auto-approved.
+// block: can never be accepted. flag: an approver must sign off.
+// note: recorded and shown on the invoice, but does not hold it for approval.
+// Clean or notes only: auto-approved.
 
 export type InvoiceDraft = {
   supplierNif: string;
@@ -14,7 +16,7 @@ export type InvoiceDraft = {
 
 export type Known = { nifAndNumber: Set<string>; fileHashes: Set<string> };
 
-export type Check = { level: "block" | "flag"; reason: string };
+export type Check = { level: "block" | "flag" | "note"; reason: string };
 
 export type Verdict = { status: "blocked" | "pending_approval" | "approved"; checks: Check[] };
 
@@ -26,6 +28,7 @@ export function checkInvoice(inv: InvoiceDraft, known: Known, today: Date): Verd
   const checks: Check[] = [];
   const block = (reason: string) => checks.push({ level: "block", reason });
   const flag = (reason: string) => checks.push({ level: "flag", reason });
+  const note = (reason: string) => checks.push({ level: "note", reason });
 
   if (known.nifAndNumber.has(nifAndNumber(inv.supplierNif, inv.invoiceNo)))
     block(`invoice ${inv.invoiceNo} from NIF ${inv.supplierNif} is already registered`);
@@ -38,11 +41,12 @@ export function checkInvoice(inv: InvoiceDraft, known: Known, today: Date): Verd
   const age = (today.getTime() - new Date(`${inv.invoiceDate}T00:00:00Z`).getTime()) / DAY;
   if (age < -1) flag("invoice date is in the future");
   if (age > 60) flag("invoice is more than 60 days old");
-  if (inv.editedByHand) flag("numbers read from the invoice were changed by hand");
+  // Hand edits are common (OCR misreads), so they are flagged for review but never held.
+  if (inv.editedByHand) note("numbers read from the invoice were changed by hand");
 
   const status = checks.some((c) => c.level === "block")
     ? "blocked"
-    : checks.length > 0
+    : checks.some((c) => c.level === "flag")
       ? "pending_approval"
       : "approved";
   return { status, checks };

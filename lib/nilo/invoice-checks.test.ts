@@ -35,13 +35,23 @@ test("totals within 1 Kz pass; larger gaps need an approver", () => {
   assert.match(v.checks[0].reason, /450000.00 Kz but the invoice total is 460000.00/);
 });
 
-test("suspicious dates, zero lines and hand edits each need an approver", () => {
+test("suspicious dates and zero lines each need an approver", () => {
   for (const o of [
     { invoiceDate: "2026-11-20" },
     { invoiceDate: "2026-08-01" },
     { lines: [{ quantity: 6, unitCost: 75000 }, { quantity: 0, unitCost: 1 }] },
-    { editedByHand: true },
   ]) assert.equal(checkInvoice(inv(o), none, today).status, "pending_approval", JSON.stringify(o));
+});
+
+test("hand edits are noted but do not need an approver", () => {
+  const v = checkInvoice(inv({ editedByHand: true }), none, today);
+  assert.equal(v.status, "approved");
+  assert.deepEqual(v.checks, [{ level: "note", reason: "numbers read from the invoice were changed by hand" }]);
+});
+
+test("a hand edit plus a real flag still needs an approver", () => {
+  const v = checkInvoice(inv({ editedByHand: true, invoiceDate: "2026-08-01" }), none, today);
+  assert.equal(v.status, "pending_approval");
 });
 
 test("a blocked invoice stays blocked even if it also has flags", () => {
