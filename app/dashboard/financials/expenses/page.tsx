@@ -11,6 +11,8 @@ import { usePathname } from "next/navigation";
 import { cn } from "@/lib/utils";
 import { financialService, DailyReport, DailyExpense } from "@/services/financialService";
 import { vehicleService } from "@/services/vehicleService";
+import { hrService, type Employee } from "@/services/hrService";
+import { DriverPicker } from "@/components/driver-picker";
 import { toast } from "@/components/ui/use-toast";
 import {
   Dialog,
@@ -41,7 +43,7 @@ import {
   TableFooter,
 } from "@/components/ui/table";
 import { Badge } from "@/components/ui/badge";
-import { format, parseISO, isWithinInterval, startOfDay, endOfDay } from "date-fns";
+import { format, parseISO, isWithinInterval, startOfDay, endOfDay, subDays } from "date-fns";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
@@ -131,13 +133,24 @@ const exportExpensesToExcel = (data: ExpenseWithReport[], filename: string) => {
   document.body.removeChild(link);
 };
 
+// Expenses are logged the day after the operation they belong to, so the date defaults to yesterday.
+const emptyNewExpense = () => ({
+  category: "",
+  vehicle_id: "",
+  expense_date: format(subDays(new Date(), 1), "yyyy-MM-dd"),
+  route: "",
+  description: "",
+  amount: "",
+  liters: "",
+  driver_id: "",
+});
+
 export default function AllExpensesPage() {
   const { t } = useTranslation('financials');
   const { user } = useAuth();
   const pathname = usePathname();
   const [expenses, setExpenses] = useState<ExpenseWithReport[]>([]);
-  // Driver names already typed on earlier expenses, offered as suggestions.
-  const knownDrivers = [...new Set(expenses.map(e => e.driver_name?.trim()).filter(Boolean) as string[])].sort();
+  const [employees, setEmployees] = useState<Employee[]>([]);
   const [isLoading, setIsLoading] = useState(true);
 
   // Filter states
@@ -201,38 +214,11 @@ export default function AllExpensesPage() {
   const [vehicles, setVehicles] = useState<{ id: string; plate: string }[]>([]);
   const [isAddDialogOpen, setIsAddDialogOpen] = useState(false);
   const [isCreating, setIsCreating] = useState(false);
-  const [newExpense, setNewExpense] = useState<{
-    category: string;
-    vehicle_id: string;
-    expense_date: string;
-    route: string;
-    description: string;
-    amount: string;
-    liters: string;
-    driver_name: string;
-  }>({
-    category: "",
-    vehicle_id: "",
-    expense_date: format(new Date(), "yyyy-MM-dd"),
-    route: "",
-    description: "",
-    amount: "",
-    liters: "",
-    driver_name: "",
-  });
+  const [newExpense, setNewExpense] = useState(emptyNewExpense);
   const [newReceiptFile, setNewReceiptFile] = useState<File | null>(null);
 
   const resetNewExpense = () => {
-    setNewExpense({
-      category: "",
-      vehicle_id: "",
-      expense_date: format(new Date(), "yyyy-MM-dd"),
-      route: "",
-      description: "",
-      amount: "",
-      liters: "",
-      driver_name: "",
-    });
+    setNewExpense(emptyNewExpense());
     setNewReceiptFile(null);
   };
 
@@ -262,6 +248,16 @@ export default function AllExpensesPage() {
         description: isFuel
           ? "Please choose a vehicle, a date, and a valid number of liters."
           : "Please choose a category, a vehicle, a date, and a valid amount.",
+        variant: "destructive",
+      });
+      return;
+    }
+
+    const driver = employees.find((e) => e.id === newExpense.driver_id);
+    if (isFuel && !driver) {
+      toast({
+        title: "❌ Driver required",
+        description: "Please select the driver for this fuel expense.",
         variant: "destructive",
       });
       return;
@@ -298,7 +294,7 @@ export default function AllExpensesPage() {
         description: newExpense.description.trim() || undefined,
         amount: amountNum,
         receipt_url: receiptUrl || undefined,
-        driver_name: isFuel ? newExpense.driver_name.trim() || null : null,
+        driver_name: isFuel && driver ? driver.nome : null,
       } as Omit<DailyExpense, "id" | "created_at" | "updated_at">);
 
       toast({ title: "✅ Success", description: "Expense added successfully." });
@@ -366,6 +362,7 @@ export default function AllExpensesPage() {
   useEffect(() => {
     fetchExpenses();
     fetchVehicles();
+    hrService.getActiveEmployees().then(setEmployees);
   }, []);
 
   // Filter expenses based on selected filters
@@ -1445,17 +1442,12 @@ export default function AllExpensesPage() {
 
                 {newExpense.category === "Fuel" && (
                   <div className="space-y-2">
-                    <Label>Driver</Label>
-                    {/* Free text; names already used are offered back as suggestions. */}
-                    <Input
-                      list="known-drivers"
-                      placeholder="Who is driving this vehicle?"
-                      value={newExpense.driver_name}
-                      onChange={(e) => setNewExpense(prev => ({ ...prev, driver_name: e.target.value }))}
+                    <Label>Driver (Required)</Label>
+                    <DriverPicker
+                      employees={employees}
+                      value={newExpense.driver_id}
+                      onChange={(id) => setNewExpense(prev => ({ ...prev, driver_id: id }))}
                     />
-                    <datalist id="known-drivers">
-                      {knownDrivers.map((name) => <option key={name} value={name} />)}
-                    </datalist>
                   </div>
                 )}
 
