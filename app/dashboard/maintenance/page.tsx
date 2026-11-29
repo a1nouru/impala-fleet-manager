@@ -288,10 +288,7 @@ function MaintenanceContent() {
   
   // Status options - translate these dynamically
   const statuses = [
-    { value: "Scheduled", label: t("status.scheduled") },
-    { value: "In Progress", label: t("maintenance.status.inProgress") }, 
-    { value: "Completed", label: t("status.completed") },
-    { value: "Cancelled", label: t("maintenance.status.cancelled") }
+    { value: "Completed", label: t("status.completed") }
   ];
 
   // State for data
@@ -377,7 +374,7 @@ function MaintenanceContent() {
   const [newRecord, setNewRecord] = useState({
     vehiclePlate: "",
     date: "",
-    status: "Scheduled", // Default to scheduled
+    status: "Completed",
     technician: "",
     driver: "",
     cost: "",
@@ -993,7 +990,7 @@ function MaintenanceContent() {
     setNewRecord({
       vehiclePlate: "",
       date: "",
-      status: "Scheduled",
+      status: "Completed",
       technician: "",
       driver: "",
       cost: "", // Keep for compatibility but not used
