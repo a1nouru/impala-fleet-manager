@@ -1,5 +1,6 @@
 "use client";
 
+import { MobileFold } from "@/components/mobile/fold"
 import { useState, useEffect } from "react";
 import { openStoredFile } from "@/lib/storage-url";
 import { Button } from "@/components/ui/button";
@@ -670,151 +671,153 @@ export default function AllExpensesPage() {
       </div>
 
       {/* Filters */}
+      <MobileFold>
       <Card>
-        <CardHeader>
-          <CardTitle className="flex items-center gap-2">
-            <Filter className="h-4 w-4" />
-            {t("filters.filters")}
-          </CardTitle>
-        </CardHeader>
-        <CardContent>
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-            {/* Date Range */}
-            <div className="space-y-2">
-              <Label>{t("filters.from")}</Label>
-              <Popover>
-                <PopoverTrigger asChild>
-                  <Button
-                    variant="outline"
-                    className={cn(
-                      "w-full justify-start text-left font-normal",
-                      !dateFilter.from && "text-muted-foreground"
-                    )}
-                  >
-                    <CalendarIcon className="mr-2 h-4 w-4" />
-                    {dateFilter.from ? format(dateFilter.from, "PPP") : t("filters.pickDate")}
-                  </Button>
-                </PopoverTrigger>
-                <PopoverContent className="w-auto p-0">
-                  <Calendar
-                    mode="single"
-                    selected={dateFilter.from}
-                    onSelect={(date) => setDateFilter(prev => ({ ...prev, from: date }))}
-                    initialFocus
-                  />
-                </PopoverContent>
-              </Popover>
-            </div>
-
-            <div className="space-y-2">
-              <Label>{t("filters.to")}</Label>
-              <Popover>
-                <PopoverTrigger asChild>
-                  <Button
-                    variant="outline"
-                    className={cn(
-                      "w-full justify-start text-left font-normal",
-                      !dateFilter.to && "text-muted-foreground"
-                    )}
-                  >
-                    <CalendarIcon className="mr-2 h-4 w-4" />
-                    {dateFilter.to ? format(dateFilter.to, "PPP") : t("filters.pickDate")}
-                  </Button>
-                </PopoverTrigger>
-                <PopoverContent className="w-auto p-0">
-                  <Calendar
-                    mode="single"
-                    selected={dateFilter.to}
-                    onSelect={(date) => setDateFilter(prev => ({ ...prev, to: date }))}
-                    initialFocus
-                  />
-                </PopoverContent>
-              </Popover>
-            </div>
-
-            {/* Expense Type Filter */}
-            <div className="space-y-2">
-              <Label>Expense Type</Label>
-              <Select value={expenseTypeFilter} onValueChange={setExpenseTypeFilter}>
-                <SelectTrigger>
-                  <SelectValue />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="all">All Types</SelectItem>
-                  <SelectItem value="fuel">{t("expenses.categories.fuel")}</SelectItem>
-                  <SelectItem value="subsidy">{t("expenses.categories.subsidy")}</SelectItem>
-                  <SelectItem value="other">{t("expenses.categories.other")}</SelectItem>
-                </SelectContent>
-              </Select>
-            </div>
-
-            {/* Report Type Filter */}
-            <div className="space-y-2">
-              <Label>{t("filters.reportType")}</Label>
-              <Select value={reportTypeFilter} onValueChange={(value: "all" | "agaseke" | "regular") => setReportTypeFilter(value)}>
-                <SelectTrigger>
-                  <SelectValue />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="all">{t("filters.allVehicles")}</SelectItem>
-                  <SelectItem value="agaseke">{t("filters.agasekeVehicles")}</SelectItem>
-                  <SelectItem value="regular">{t("filters.regularVehicles")}</SelectItem>
-                </SelectContent>
-              </Select>
-            </div>
-          </div>
-
-          <div className="flex flex-col sm:flex-row gap-4 mt-4">
-            {/* View Toggle */}
-            <div className="flex items-center gap-2">
-              <Label>{t("filters.view")}</Label>
-              <div className="flex rounded-md border">
-                <Button
-                  variant={groupByDate ? "default" : "ghost"}
-                  size="sm"
-                  onClick={() => setGroupByDate(true)}
-                  className="rounded-r-none"
-                >
-                  {t("allExpenses.groupedByDate")}
-                </Button>
-                <Button
-                  variant={!groupByDate ? "default" : "ghost"}
-                  size="sm"
-                  onClick={() => setGroupByDate(false)}
-                  className="rounded-l-none"
-                >
-                  {t("allExpenses.individualExpenses")}
-                </Button>
+          <CardHeader className="max-sm:hidden">
+            <CardTitle className="flex items-center gap-2">
+              <Filter className="h-4 w-4" />
+              {t("filters.filters")}
+            </CardTitle>
+          </CardHeader>
+          <CardContent>
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+              {/* Date Range */}
+              <div className="space-y-2">
+                <Label>{t("filters.from")}</Label>
+                <Popover>
+                  <PopoverTrigger asChild>
+                    <Button
+                      variant="outline"
+                      className={cn(
+                        "w-full justify-start text-left font-normal",
+                        !dateFilter.from && "text-muted-foreground"
+                      )}
+                    >
+                      <CalendarIcon className="mr-2 h-4 w-4" />
+                      {dateFilter.from ? format(dateFilter.from, "PPP") : t("filters.pickDate")}
+                    </Button>
+                  </PopoverTrigger>
+                  <PopoverContent className="w-auto p-0">
+                    <Calendar
+                      mode="single"
+                      selected={dateFilter.from}
+                      onSelect={(date) => setDateFilter(prev => ({ ...prev, from: date }))}
+                      initialFocus
+                    />
+                  </PopoverContent>
+                </Popover>
+              </div>
+  
+              <div className="space-y-2">
+                <Label>{t("filters.to")}</Label>
+                <Popover>
+                  <PopoverTrigger asChild>
+                    <Button
+                      variant="outline"
+                      className={cn(
+                        "w-full justify-start text-left font-normal",
+                        !dateFilter.to && "text-muted-foreground"
+                      )}
+                    >
+                      <CalendarIcon className="mr-2 h-4 w-4" />
+                      {dateFilter.to ? format(dateFilter.to, "PPP") : t("filters.pickDate")}
+                    </Button>
+                  </PopoverTrigger>
+                  <PopoverContent className="w-auto p-0">
+                    <Calendar
+                      mode="single"
+                      selected={dateFilter.to}
+                      onSelect={(date) => setDateFilter(prev => ({ ...prev, to: date }))}
+                      initialFocus
+                    />
+                  </PopoverContent>
+                </Popover>
+              </div>
+  
+              {/* Expense Type Filter */}
+              <div className="space-y-2">
+                <Label>Expense Type</Label>
+                <Select value={expenseTypeFilter} onValueChange={setExpenseTypeFilter}>
+                  <SelectTrigger>
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="all">All Types</SelectItem>
+                    <SelectItem value="fuel">{t("expenses.categories.fuel")}</SelectItem>
+                    <SelectItem value="subsidy">{t("expenses.categories.subsidy")}</SelectItem>
+                    <SelectItem value="other">{t("expenses.categories.other")}</SelectItem>
+                  </SelectContent>
+                </Select>
+              </div>
+  
+              {/* Report Type Filter */}
+              <div className="space-y-2">
+                <Label>{t("filters.reportType")}</Label>
+                <Select value={reportTypeFilter} onValueChange={(value: "all" | "agaseke" | "regular") => setReportTypeFilter(value)}>
+                  <SelectTrigger>
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="all">{t("filters.allVehicles")}</SelectItem>
+                    <SelectItem value="agaseke">{t("filters.agasekeVehicles")}</SelectItem>
+                    <SelectItem value="regular">{t("filters.regularVehicles")}</SelectItem>
+                  </SelectContent>
+                </Select>
               </div>
             </div>
-
-            {/* Clear Filters */}
-            <Button
-              variant="outline"
-              onClick={() => {
-                setDateFilter({ from: new Date(), to: new Date() });
-                setExpenseTypeFilter("all");
-                setReportTypeFilter("all");
-                setGroupByDate(true);
-              }}
-            >
-              {t("filters.clearFilters")}
-            </Button>
-
-            {/* Download Button */}
-            <Button
-              variant="outline"
-              size="sm"
-              onClick={() => setDownloadDialogOpen(true)}
-              className="h-9"
-            >
-              <Download className="h-4 w-4 mr-2" />
-                             <span className="hidden sm:inline">Download</span>
-               <span className="sm:hidden">Excel</span>
-            </Button>
-          </div>
-        </CardContent>
-      </Card>
+  
+            <div className="flex flex-col sm:flex-row gap-4 mt-4">
+              {/* View Toggle */}
+              <div className="flex items-center gap-2">
+                <Label>{t("filters.view")}</Label>
+                <div className="flex rounded-md border">
+                  <Button
+                    variant={groupByDate ? "default" : "ghost"}
+                    size="sm"
+                    onClick={() => setGroupByDate(true)}
+                    className="rounded-r-none"
+                  >
+                    {t("allExpenses.groupedByDate")}
+                  </Button>
+                  <Button
+                    variant={!groupByDate ? "default" : "ghost"}
+                    size="sm"
+                    onClick={() => setGroupByDate(false)}
+                    className="rounded-l-none"
+                  >
+                    {t("allExpenses.individualExpenses")}
+                  </Button>
+                </div>
+              </div>
+  
+              {/* Clear Filters */}
+              <Button
+                variant="outline"
+                onClick={() => {
+                  setDateFilter({ from: new Date(), to: new Date() });
+                  setExpenseTypeFilter("all");
+                  setReportTypeFilter("all");
+                  setGroupByDate(true);
+                }}
+              >
+                {t("filters.clearFilters")}
+              </Button>
+  
+              {/* Download Button */}
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={() => setDownloadDialogOpen(true)}
+                className="h-9"
+              >
+                <Download className="h-4 w-4 mr-2" />
+                               <span className="hidden sm:inline">Download</span>
+                 <span className="sm:hidden">Excel</span>
+              </Button>
+            </div>
+          </CardContent>
+        </Card>
+      </MobileFold>
 
       {/* Expenses Table */}
       <Card>

@@ -87,13 +87,13 @@ export function DashboardLayoutClient({
         />
         <div className="flex-1 min-w-0 overflow-auto overscroll-none md:ml-0">
           {/* Mobile padding to account for hamburger menu */}
-          <div className="md:hidden h-14 sm:h-16" />
+          <div className="md:hidden h-[calc(3.5rem+env(safe-area-inset-top)+1px)]" />
           
           {isLoading ? (
             <ContentLoadingFallback />
           ) : (
             <Suspense fallback={<ContentLoadingFallback />}>
-              <div className={`p-3 sm:p-4 md:p-6 lg:p-8 ${isMaintenancePage ? 'min-h-0 h-auto' : 'min-h-full'}`}>
+              <div className={`px-4 py-4 sm:p-4 md:p-6 lg:p-8 ${isMaintenancePage ? 'min-h-0 h-auto' : 'min-h-full'}`}>
                 {children}
               </div>
             </Suspense>

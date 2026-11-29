@@ -521,7 +521,7 @@ export default function ReportsPage() {
           </div>
 
           {/* Summary Cards */}
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 sm:gap-6 mb-4 sm:mb-6">
+          <div className="kpi-strip grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 sm:gap-6 mb-4 sm:mb-6">
             <Card className="bg-gradient-to-br from-indigo-50 to-blue-50 border-indigo-100">
               <CardHeader className="flex flex-row items-center justify-between pb-2">
                 <CardTitle className="text-sm font-medium text-indigo-900">
@@ -657,7 +657,7 @@ export default function ReportsPage() {
                           />
                           <YAxis 
                             tick={{ fill: '#6B7280' }}
-                            tickFormatter={(value) => `${value.toLocaleString()} Kz`} 
+                            tickFormatter={(value) => `${value.toLocaleString("en-US", { notation: "compact", maximumFractionDigits: 1 })} Kz`} 
                           />
                           <RechartsTooltip 
                             formatter={(value: number) => [`${value.toLocaleString()} Kz`, 'Maintenance Cost']}
@@ -715,7 +715,7 @@ export default function ReportsPage() {
                           <XAxis 
                             type="number"
                             tick={{ fill: '#6B7280', fontSize: 12 }}
-                            tickFormatter={(value) => `${value.toLocaleString()} Kz`}
+                            tickFormatter={(value) => `${value.toLocaleString("en-US", { notation: "compact", maximumFractionDigits: 1 })} Kz`}
                           />
                           <YAxis 
                             dataKey="name" 

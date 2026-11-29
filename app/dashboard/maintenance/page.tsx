@@ -1492,7 +1492,7 @@ function MaintenanceContent() {
       ) : (
         <>
           {/* Current Month Cost and Stats */}
-          <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 md:gap-6 mb-4 md:mb-6">
+          <div className="kpi-strip grid grid-cols-1 sm:grid-cols-3 gap-4 md:gap-6 mb-4 md:mb-6">
             <Card className="bg-gradient-to-br from-emerald-50 to-teal-50 border-emerald-100">
               <CardHeader className="flex flex-row items-center justify-between pb-2">
                 <CardTitle className="text-sm font-medium text-emerald-900">
@@ -1541,7 +1541,7 @@ function MaintenanceContent() {
             <div className="p-4 border-b">
               <div className="flex flex-col space-y-4">
                 <div className="flex flex-col lg:flex-row lg:items-center lg:justify-between space-y-4 lg:space-y-0">
-                  <div className="flex flex-col sm:flex-row space-y-2 sm:space-y-0 sm:space-x-3">
+                  <div className="grid grid-cols-2 gap-2 sm:flex sm:gap-3">
                     <Button 
                       variant={activeTab === "all" ? "default" : "outline"}
                       onClick={() => setActiveTab("all")}
@@ -1565,8 +1565,8 @@ function MaintenanceContent() {
                   />
                 </div>
                 
-                <div className="flex flex-col sm:flex-row items-stretch sm:items-center space-y-2 sm:space-y-0 sm:space-x-2">
-                  <div className="relative">
+                <div className="flex items-center gap-2">
+                  <div className="relative min-w-0 flex-1 sm:flex-none">
                     <Search className="absolute left-2.5 top-2.5 h-4 w-4 text-muted-foreground" />
                     <Input
                       type="search"
@@ -1577,22 +1577,21 @@ function MaintenanceContent() {
                     />
                   </div>
                   
-                  <Button variant="outline" size="sm" className="h-9" onClick={() => setFilterDialogOpen(true)}>
-                    <Filter className={`h-4 w-4 mr-2 ${plateFilter !== "all" ? "text-black" : ""}`} />
+                  <Button variant="outline" size="sm" className="h-9 shrink-0" aria-label={t("filters.filter")} onClick={() => setFilterDialogOpen(true)}>
+                    <Filter className={`h-4 w-4 sm:mr-2 ${plateFilter !== "all" ? "text-black" : ""}`} />
                     <span className="hidden sm:inline">{t("filters.filter")}</span>
-                    <span className="sm:hidden">{t("filters.filter")}</span>
-                    {plateFilter !== "all" && <span className="ml-1 text-black">• {t("filters.filtered")}</span>}
+                    {plateFilter !== "all" && <span className="ml-1 text-black">•<span className="hidden sm:inline"> {t("filters.filtered")}</span></span>}
                   </Button>
 
                   <Button
                     variant="outline"
                     size="sm"
                     onClick={() => setDownloadDialogOpen(true)}
-                    className="h-9"
+                    className="h-9 shrink-0"
+                    aria-label="Download"
                   >
-                    <Download className="h-4 w-4 mr-2" />
+                    <Download className="h-4 w-4 sm:mr-2" />
                     <span className="hidden sm:inline">Download</span>
-                    <span className="sm:hidden">Excel</span>
                   </Button>
                   
                   <Dialog open={filterDialogOpen} onOpenChange={setFilterDialogOpen}>

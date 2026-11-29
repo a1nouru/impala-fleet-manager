@@ -155,3 +155,96 @@
   .pb-safe { padding-bottom: max(1rem, env(safe-area-inset-bottom)); }
   .pt-safe { padding-top: max(0px, env(safe-area-inset-top)); }
 }
+
+/* ── Phones (< sm) ────────────────────────────────────────────────────────
+   Tables become stacked rows (labels come from <Table>, components/ui/table.tsx):
+   the first cell is the row's title, every other cell is "label … value". */
+@media (max-width: 639px) {
+  table[data-stack],
+  table[data-stack] > tbody,
+  table[data-stack] > tfoot {
+    display: block;
+  }
+  table[data-stack] > thead {
+    display: none;
+  }
+  /* Tables in unpadded containers set --stack-inset to keep rows off the edge. */
+  table[data-stack] tr {
+    display: block;
+    padding: 0.75rem var(--stack-inset, 0);
+  }
+  table[data-stack] > tfoot > tr {
+    padding: 0.75rem;
+  }
+  table[data-stack] td {
+    display: block;
+    padding: 0.25rem 0;
+    text-align: right;
+    white-space: normal;
+  }
+  table[data-stack] td::after {
+    content: "";
+    display: table;
+    clear: both;
+  }
+  table[data-stack] td::before {
+    content: attr(data-label);
+    float: left;
+    margin-right: 1rem;
+    text-align: left;
+    font-weight: 400;
+    color: var(--muted-foreground);
+  }
+  table[data-stack] tfoot td::before {
+    color: inherit;
+    opacity: 0.7;
+  }
+  table[data-stack] td:first-child {
+    padding-top: 0;
+    text-align: left;
+    font-weight: 600;
+  }
+  table[data-stack] td:first-child::before,
+  table[data-stack] td[data-label=""]::before,
+  table[data-stack] td[colspan]::before {
+    content: none;
+  }
+  table[data-stack] td[colspan] {
+    text-align: center;
+  }
+  table[data-stack] td:empty,
+  table[data-stack] [data-stack-hide] {
+    display: none;
+  }
+  /* Inline-flex cell content (badges, buttons) sits on the value side. */
+  table[data-stack] td:not(:first-child) > div {
+    justify-content: flex-end;
+    margin-left: auto;
+  }
+  /* Side-scrolling tables keep one line per cell instead of breaking plates and dates. */
+  table:not([data-stack]) th,
+  table:not([data-stack]) td {
+    white-space: nowrap;
+  }
+}
+
+/* KPI card grids: one swipeable row on phones instead of a tall stack of cards. */
+@media (max-width: 639px) {
+  .kpi-strip {
+    display: flex;
+    gap: 0.75rem;
+    overflow-x: auto;
+    scroll-snap-type: x mandatory;
+    margin-inline: -1rem;
+    padding-inline: 1rem;
+    scroll-padding-inline: 1rem;
+    scrollbar-width: none;
+  }
+  .kpi-strip::-webkit-scrollbar {
+    display: none;
+  }
+  .kpi-strip > * {
+    flex: 0 0 72%;
+    scroll-snap-align: start;
+  }
+}

@@ -215,6 +215,7 @@
     "depositStatus": "Deposit Status"
   },
   "filters": {
+    "search": "Search",
     "filters": "Filters",
     "from": "From",
     "to": "To",

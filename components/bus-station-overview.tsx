@@ -67,7 +67,7 @@ export function BusStationOverviewPanels({
         )} · ${t("busStations.cargo")} ${formatCurrency(o?.cargo || 0)}`;
 
   return (
-    <div className="grid gap-4 md:grid-cols-3">
+    <div className="kpi-strip grid gap-4 md:grid-cols-3">
       <Panel
         title={t("busStations.totalRevenue")}
         value={o?.net || 0}

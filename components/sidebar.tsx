@@ -185,20 +185,22 @@ export function Sidebar({ userName, onLogout }: SidebarProps) {
 
   return (
     <>
-      {/* Mobile Menu Button */}
-      <Button
-        id="mobile-menu-button"
-        variant="ghost"
-        size="icon"
-        className="fixed top-4 left-4 z-50 md:hidden bg-white shadow-md hover:bg-gray-50"
-        onClick={() => setIsMobileMenuOpen(!isMobileMenuOpen)}
-      >
-        {isMobileMenuOpen ? (
-          <X className="h-6 w-6 text-black" />
-        ) : (
-          <Menu className="h-6 w-6 text-black" />
-        )}
-      </Button>
+      {/* Mobile top bar: owns the menu button and names the current section */}
+      <header className="fixed inset-x-0 top-0 z-30 flex items-center gap-2 border-b bg-white/95 px-2 pt-[env(safe-area-inset-top)] backdrop-blur md:hidden">
+        <Button
+          id="mobile-menu-button"
+          variant="ghost"
+          size="icon"
+          aria-label={isMobileMenuOpen ? "Close menu" : "Open menu"}
+          className="h-11 w-11 shrink-0"
+          onClick={() => setIsMobileMenuOpen(!isMobileMenuOpen)}
+        >
+          {isMobileMenuOpen ? <X className="h-6 w-6 text-black" /> : <Menu className="h-6 w-6 text-black" />}
+        </Button>
+        <span className="flex h-14 min-w-0 items-center truncate text-base font-semibold text-gray-900">
+          {navigationItems.find((item) => item.active)?.label ?? t("company.name")}
+        </span>
+      </header>
 
       {/* Desktop Sidebar */}
       <div className="hidden md:flex w-64 bg-white shadow-md flex-col">
@@ -215,7 +217,7 @@ export function Sidebar({ userName, onLogout }: SidebarProps) {
       {/* Mobile Sidebar */}
       <div
         id="mobile-sidebar"
-        className={`fixed top-0 left-0 z-50 w-64 h-full bg-white shadow-lg transform transition-transform duration-300 ease-in-out md:hidden ${
+        className={`fixed top-0 left-0 z-50 flex w-72 max-w-[85vw] h-full flex-col overflow-y-auto pt-[env(safe-area-inset-top)] bg-white shadow-lg transform transition-transform duration-300 ease-in-out md:hidden ${
           isMobileMenuOpen ? 'translate-x-0' : '-translate-x-full'
         }`}
       >

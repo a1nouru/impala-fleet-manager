@@ -94,7 +94,7 @@ function StockTab() {
         <Input className={`${tap} w-full sm:max-w-xs`} placeholder={t("search")} value={search} onChange={(e) => setSearch(e.target.value)} />
       </CardHeader>
       <CardContent className="px-4 sm:px-6">
-        <Table className={stack.table}>
+        <Table stack={false} className={stack.table}>
           <TableHeader className={stack.head}>
             <TableRow>
               <TableHead>{t("stock.item")}</TableHead>
@@ -244,7 +244,7 @@ function PurchasesTab({ me }: { me: NiloMe | null }) {
                 )}
               </div>
             )}
-            <Table className={stack.table}>
+            <Table stack={false} className={stack.table}>
               <TableHeader className={stack.head}>
                 <TableRow>
                   <TableHead>{t("stock.item")}</TableHead>
@@ -408,7 +408,7 @@ function ScanTab() {
               {trace.unit.line.invoice.invoice_no ?? ""} · {kz(trace.unit.line.unit_cost)} · {t(`unitStatus.${trace.unit.status}`)} ·{" "}
               {t("scan.left")} {qty(trace.unit.remaining, trace.unit.line.item.measure_unit)}
             </p>
-            <Table className={stack.table}>
+            <Table stack={false} className={stack.table}>
               <TableBody className={stack.table}>
                 {trace.movements.map((m) => (
                   <TableRow key={m.id} className={stack.row}>
@@ -543,7 +543,7 @@ function StatementsTab({ me }: { me: NiloMe | null }) {
         )}
         <RunningStatement key={issuedCount} />
         {rows.length === 0 && <p className="text-sm text-muted-foreground">{t("statements.empty")}</p>}
-        <Table className={stack.table}>
+        <Table stack={false} className={stack.table}>
           <TableBody className={stack.table}>
             {rows.map((s) => (
               <TableRow key={s.id} className={stack.row}>

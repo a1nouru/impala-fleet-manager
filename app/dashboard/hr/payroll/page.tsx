@@ -1,5 +1,6 @@
 "use client";
 
+import { MobileFold } from "@/components/mobile/fold"
 import { useState, useEffect } from "react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -333,9 +334,9 @@ export default function PayrollPage() {
   return (
     <div className="space-y-6">
       {/* Header */}
-      <div className="flex items-center justify-between">
-        <div className="flex items-center gap-4">
-          <h1 className="text-2xl font-semibold text-gray-800 flex items-center gap-2">
+      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+        <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+          <h1 className="text-xl sm:text-2xl font-semibold text-gray-800 flex items-center gap-2">
             <Calculator className="h-6 w-6" />
             Payroll Management
           </h1>
@@ -344,7 +345,7 @@ export default function PayrollPage() {
         
         <Dialog open={newPayrollDialogOpen} onOpenChange={setNewPayrollDialogOpen}>
           <DialogTrigger asChild>
-            <Button className="bg-black hover:bg-gray-800 text-white">
+            <Button className="w-full sm:w-auto bg-black hover:bg-gray-800 text-white">
               <PlusCircle className="h-4 w-4 mr-2" />
               Generate Payroll
             </Button>
@@ -410,84 +411,86 @@ export default function PayrollPage() {
       </div>
 
       {/* Date Filter */}
+      <MobileFold label="Date range">
       <Card>
-        <CardContent className="pt-6">
-          <div className="flex items-center gap-4 flex-wrap">
-            <div className="flex items-center gap-2">
-              <CalendarIcon className="h-4 w-4" />
-              <Label>Filter by Date Range:</Label>
+          <CardContent className="pt-6">
+            <div className="flex flex-col items-stretch gap-3 sm:flex-row sm:flex-wrap sm:items-center sm:gap-4">
+              <div className="max-sm:hidden flex items-center gap-2">
+                <CalendarIcon className="h-4 w-4" />
+                <Label>Filter by Date Range:</Label>
+              </div>
+              
+              <div className="flex items-center gap-2">
+                <Label>From:</Label>
+                <Popover>
+                  <PopoverTrigger asChild>
+                    <Button
+                      variant={"outline"}
+                      className={cn(
+                        "w-[140px] justify-start text-left font-normal",
+                        !dateFilter.from && "text-muted-foreground"
+                      )}
+                    >
+                      <CalendarIcon className="mr-2 h-4 w-4" />
+                      {dateFilter.from ? format(dateFilter.from, "MMM dd") : "Pick date"}
+                    </Button>
+                  </PopoverTrigger>
+                  <PopoverContent className="w-auto p-0">
+                    <Calendar
+                      mode="single"
+                      selected={dateFilter.from}
+                      onSelect={(date) => setDateFilter(prev => ({ ...prev, from: date }))}
+                      initialFocus
+                    />
+                  </PopoverContent>
+                </Popover>
+              </div>
+  
+              <div className="flex items-center gap-2">
+                <Label>To:</Label>
+                <Popover>
+                  <PopoverTrigger asChild>
+                    <Button
+                      variant={"outline"}
+                      className={cn(
+                        "w-[140px] justify-start text-left font-normal",
+                        !dateFilter.to && "text-muted-foreground"
+                      )}
+                    >
+                      <CalendarIcon className="mr-2 h-4 w-4" />
+                      {dateFilter.to ? format(dateFilter.to, "MMM dd") : "Pick date"}
+                    </Button>
+                  </PopoverTrigger>
+                  <PopoverContent className="w-auto p-0">
+                    <Calendar
+                      mode="single"
+                      selected={dateFilter.to}
+                      onSelect={(date) => setDateFilter(prev => ({ ...prev, to: date }))}
+                      initialFocus
+                    />
+                  </PopoverContent>
+                </Popover>
+              </div>
+  
+              <Button
+                variant="ghost"
+                size="sm"
+                onClick={() => {
+                  setDateFilter({
+                    from: startOfMonth(new Date()),
+                    to: endOfMonth(new Date()),
+                  });
+                }}
+              >
+                Reset to Current Month
+              </Button>
             </div>
-            
-            <div className="flex items-center gap-2">
-              <Label>From:</Label>
-              <Popover>
-                <PopoverTrigger asChild>
-                  <Button
-                    variant={"outline"}
-                    className={cn(
-                      "w-[140px] justify-start text-left font-normal",
-                      !dateFilter.from && "text-muted-foreground"
-                    )}
-                  >
-                    <CalendarIcon className="mr-2 h-4 w-4" />
-                    {dateFilter.from ? format(dateFilter.from, "MMM dd") : "Pick date"}
-                  </Button>
-                </PopoverTrigger>
-                <PopoverContent className="w-auto p-0">
-                  <Calendar
-                    mode="single"
-                    selected={dateFilter.from}
-                    onSelect={(date) => setDateFilter(prev => ({ ...prev, from: date }))}
-                    initialFocus
-                  />
-                </PopoverContent>
-              </Popover>
-            </div>
-
-            <div className="flex items-center gap-2">
-              <Label>To:</Label>
-              <Popover>
-                <PopoverTrigger asChild>
-                  <Button
-                    variant={"outline"}
-                    className={cn(
-                      "w-[140px] justify-start text-left font-normal",
-                      !dateFilter.to && "text-muted-foreground"
-                    )}
-                  >
-                    <CalendarIcon className="mr-2 h-4 w-4" />
-                    {dateFilter.to ? format(dateFilter.to, "MMM dd") : "Pick date"}
-                  </Button>
-                </PopoverTrigger>
-                <PopoverContent className="w-auto p-0">
-                  <Calendar
-                    mode="single"
-                    selected={dateFilter.to}
-                    onSelect={(date) => setDateFilter(prev => ({ ...prev, to: date }))}
-                    initialFocus
-                  />
-                </PopoverContent>
-              </Popover>
-            </div>
-
-            <Button
-              variant="ghost"
-              size="sm"
-              onClick={() => {
-                setDateFilter({
-                  from: startOfMonth(new Date()),
-                  to: endOfMonth(new Date()),
-                });
-              }}
-            >
-              Reset to Current Month
-            </Button>
-          </div>
-        </CardContent>
-      </Card>
+          </CardContent>
+        </Card>
+      </MobileFold>
 
       {/* Summary Cards */}
-      <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-4">
+      <div className="kpi-strip grid gap-4 md:grid-cols-2 lg:grid-cols-4">
         <Card>
           <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
             <CardTitle className="text-sm font-medium">Total Payroll Runs</CardTitle>
@@ -644,7 +647,7 @@ export default function PayrollPage() {
                         <p className="text-xs text-muted-foreground">Gross</p>
                         <DollarSign className="h-4 w-4 text-muted-foreground" />
                       </div>
-                      <p className="text-sm font-bold break-all">{formatCurrency(selectedPayrollRun.total_gross_amount)}</p>
+                      <p className="text-sm font-bold whitespace-nowrap tabular-nums">{formatCurrency(selectedPayrollRun.total_gross_amount)}</p>
                     </div>
                   </CardContent>
                 </Card>
@@ -655,7 +658,7 @@ export default function PayrollPage() {
                         <p className="text-xs text-muted-foreground">Deductions</p>
                         <TrendingDown className="h-4 w-4 text-muted-foreground" />
                       </div>
-                      <p className="text-sm font-bold break-all">{formatCurrency(selectedPayrollRun.total_deductions)}</p>
+                      <p className="text-sm font-bold whitespace-nowrap tabular-nums">{formatCurrency(selectedPayrollRun.total_deductions)}</p>
                     </div>
                   </CardContent>
                 </Card>
@@ -666,7 +669,7 @@ export default function PayrollPage() {
                         <p className="text-xs text-muted-foreground">Net</p>
                         <DollarSign className="h-4 w-4 text-muted-foreground" />
                       </div>
-                      <p className="text-sm font-bold text-yellow-600 break-all">{formatCurrency(selectedPayrollRun.total_net_amount)}</p>
+                      <p className="text-sm font-bold text-yellow-600 whitespace-nowrap tabular-nums">{formatCurrency(selectedPayrollRun.total_net_amount)}</p>
                     </div>
                   </CardContent>
                 </Card>
@@ -735,13 +738,13 @@ export default function PayrollPage() {
                         <div className="grid grid-cols-2 gap-4 text-xs">
                           <div>
                             <p className="text-muted-foreground">Gross</p>
-                            <p className="font-medium break-all">
+                            <p className="font-medium whitespace-nowrap tabular-nums">
                               {formatCurrency(deduction.gross_salary)}
                             </p>
                           </div>
                           <div>
                             <p className="text-muted-foreground">Net</p>
-                            <p className="font-bold break-all">
+                            <p className="font-bold whitespace-nowrap tabular-nums">
                               {formatCurrency(deduction.net_salary)}
                             </p>
                           </div>
@@ -749,7 +752,7 @@ export default function PayrollPage() {
                         {deduction.deduction_amount > 0 && (
                           <div>
                             <p className="text-muted-foreground text-xs">Deduction</p>
-                            <p className="font-medium text-xs break-all">
+                            <p className="font-medium text-xs whitespace-nowrap tabular-nums">
                               {formatCurrency(deduction.deduction_amount)}
                             </p>
                             <p className="text-xs text-muted-foreground mt-1 break-words">

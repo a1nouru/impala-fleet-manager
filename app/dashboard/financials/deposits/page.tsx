@@ -1,5 +1,6 @@
 "use client";
 
+import { MobileFold } from "@/components/mobile/fold"
 import { useState, useEffect, useMemo, useRef } from "react";
 import { openStoredFile, signStoredUrls } from "@/lib/storage-url";
 import { extractSlips } from "@/lib/bank-slip/client";
@@ -1051,9 +1052,9 @@ export default function BankDepositsPage() {
   return (
     <div className="space-y-6">
       {/* Header with New Deposit Button and Filters */}
-      <div className="flex items-center justify-between">
-        <div className="flex items-center gap-4">
-          <h1 className="text-2xl font-semibold text-gray-800 flex items-center gap-2">
+      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+        <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+          <h1 className="text-xl sm:text-2xl font-semibold text-gray-800 flex items-center gap-2">
             <Banknote className="h-6 w-6" />
             {t("bankDeposits.title")}
           </h1>
@@ -1072,7 +1073,7 @@ export default function BankDepositsPage() {
         
         <Dialog open={dialogOpen} onOpenChange={setDialogOpen}>
             <DialogTrigger asChild>
-                <Button className="bg-black hover:bg-gray-800 text-white">
+                <Button className="w-full sm:w-auto bg-black hover:bg-gray-800 text-white">
                     <PlusCircle className="h-4 w-4 mr-2" />
                     {t("bankDeposits.logNewDeposit")}
                 </Button>
@@ -1409,190 +1410,192 @@ export default function BankDepositsPage() {
       </div>
 
       {/* Filters */}
+      <MobileFold>
       <Card>
-        <CardContent className="pt-6">
-          <div className="flex items-center gap-4 flex-wrap">
-            <div className="flex items-center gap-2">
-              <Filter className="h-4 w-4" />
-              <Label>{t("filters.filters")}:</Label>
-            </div>
-            
-            {/* Date Range Picker */}
-            <div className="flex items-center gap-2">
-              <Label>{t("filters.from")}:</Label>
-              <Popover>
-                <PopoverTrigger asChild>
-                  <Button
-                    variant={"outline"}
-                    className={cn(
-                      "w-[140px] justify-start text-left font-normal",
-                      !dateFilter.from && "text-muted-foreground"
-                    )}
-                  >
-                    <CalendarIcon className="mr-2 h-4 w-4" />
-                    {dateFilter.from ? format(dateFilter.from, "MMM dd") : t("filters.pickDate")}
-                  </Button>
-                </PopoverTrigger>
-                <PopoverContent className="w-auto p-0">
-                  <Calendar
-                    mode="single"
-                    selected={dateFilter.from}
-                    onSelect={(date) => setDateFilter(prev => ({ ...prev, from: date }))}
-                    initialFocus
-                  />
-                </PopoverContent>
-              </Popover>
-            </div>
-
-            <div className="flex items-center gap-2">
-              <Label>{t("filters.to")}:</Label>
-              <Popover>
-                <PopoverTrigger asChild>
-                  <Button
-                    variant={"outline"}
-                    className={cn(
-                      "w-[140px] justify-start text-left font-normal",
-                      !dateFilter.to && "text-muted-foreground"
-                    )}
-                  >
-                    <CalendarIcon className="mr-2 h-4 w-4" />
-                    {dateFilter.to ? format(dateFilter.to, "MMM dd") : t("filters.pickDate")}
-                  </Button>
-                </PopoverTrigger>
-                <PopoverContent className="w-auto p-0">
-                  <Calendar
-                    mode="single"
-                    selected={dateFilter.to}
-                    onSelect={(date) => setDateFilter(prev => ({ ...prev, to: date }))}
-                    initialFocus
-                  />
-                </PopoverContent>
-              </Popover>
-            </div>
-
-            {/* View Toggle */}
-            <div className="flex items-center gap-2">
-              <Label>{t("filters.view")}:</Label>
-              <Button
-                variant={groupByDate ? "default" : "outline"}
-                size="sm"
-                onClick={() => setGroupByDate(true)}
-              >
-                {t("filters.groupedByDate")}
-              </Button>
-              <Button
-                variant={!groupByDate ? "default" : "outline"}
-                size="sm"
-                onClick={() => setGroupByDate(false)}
-              >
-                {t("filters.individualDeposits")}
-              </Button>
-            </div>
-
-            {/* Bank Filter */}
-            <div className="flex items-center gap-2">
-              <Label>{t("filters.bank")}:</Label>
-              <Select value={bankFilter} onValueChange={setBankFilter}>
-                <SelectTrigger className="w-[140px]">
-                  <SelectValue />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="all">{t("filters.allBanks")}</SelectItem>
-                  <SelectItem value="Caixa Angola">Caixa Angola</SelectItem>
-                  <SelectItem value="BAI">BAI</SelectItem>
-                </SelectContent>
-              </Select>
-            </div>
-
-            {/* Exclude Filter */}
-            <div className="flex items-center gap-2">
-              <Label>Exclude:</Label>
-              <Popover>
-                <PopoverTrigger asChild>
-                  <Button
-                    variant="outline"
-                    className={cn(
-                      "w-[200px] justify-between text-left font-normal",
-                      excludeFilter.length === 0 && "text-muted-foreground"
-                    )}
-                  >
-                    {excludeFilter.length === 0 
-                      ? "Select expenses to exclude..." 
-                      : excludeFilter.length === 1 
-                        ? EXPENSE_CATEGORIES.find(cat => cat.value === excludeFilter[0])?.label || excludeFilter[0]
-                        : `${excludeFilter.length} categories excluded`
-                    }
-                    <ChevronDown className="ml-2 h-4 w-4 shrink-0 opacity-50" />
-                  </Button>
-                </PopoverTrigger>
-                <PopoverContent className="w-[200px] p-0" align="start">
-                  <div className="p-3">
-                    <div className="space-y-2">
-                      {EXPENSE_CATEGORIES.map((category) => (
-                        <div key={category.value} className="flex items-center space-x-2">
-                          <Checkbox
-                            id={category.value}
-                            checked={excludeFilter.includes(category.value)}
-                            onCheckedChange={(checked) => {
-                              if (checked) {
-                                setExcludeFilter(prev => [...prev, category.value]);
-                              } else {
-                                setExcludeFilter(prev => prev.filter(item => item !== category.value));
-                              }
-                            }}
-                          />
-                          <Label
-                            htmlFor={category.value}
-                            className="text-sm font-normal cursor-pointer"
-                          >
-                            {category.label}
-                          </Label>
-                        </div>
-                      ))}
-                    </div>
-                    {excludeFilter.length > 0 && (
-                      <div className="pt-3 border-t mt-3">
-                        <Button
-                          variant="ghost"
-                          size="sm"
-                          onClick={() => setExcludeFilter([])}
-                          className="w-full text-xs"
-                        >
-                          Clear All
-                        </Button>
+          <CardContent className="pt-6">
+            <div className="flex flex-col items-stretch gap-3 sm:flex-row sm:flex-wrap sm:items-center sm:gap-4">
+              <div className="max-sm:hidden flex items-center gap-2">
+                <Filter className="h-4 w-4" />
+                <Label>{t("filters.filters")}:</Label>
+              </div>
+              
+              {/* Date Range Picker */}
+              <div className="flex items-center gap-2">
+                <Label>{t("filters.from")}:</Label>
+                <Popover>
+                  <PopoverTrigger asChild>
+                    <Button
+                      variant={"outline"}
+                      className={cn(
+                        "flex-1 sm:flex-none sm:w-[140px] justify-start text-left font-normal",
+                        !dateFilter.from && "text-muted-foreground"
+                      )}
+                    >
+                      <CalendarIcon className="mr-2 h-4 w-4" />
+                      {dateFilter.from ? format(dateFilter.from, "MMM dd") : t("filters.pickDate")}
+                    </Button>
+                  </PopoverTrigger>
+                  <PopoverContent className="w-auto p-0">
+                    <Calendar
+                      mode="single"
+                      selected={dateFilter.from}
+                      onSelect={(date) => setDateFilter(prev => ({ ...prev, from: date }))}
+                      initialFocus
+                    />
+                  </PopoverContent>
+                </Popover>
+              </div>
+  
+              <div className="flex items-center gap-2">
+                <Label>{t("filters.to")}:</Label>
+                <Popover>
+                  <PopoverTrigger asChild>
+                    <Button
+                      variant={"outline"}
+                      className={cn(
+                        "flex-1 sm:flex-none sm:w-[140px] justify-start text-left font-normal",
+                        !dateFilter.to && "text-muted-foreground"
+                      )}
+                    >
+                      <CalendarIcon className="mr-2 h-4 w-4" />
+                      {dateFilter.to ? format(dateFilter.to, "MMM dd") : t("filters.pickDate")}
+                    </Button>
+                  </PopoverTrigger>
+                  <PopoverContent className="w-auto p-0">
+                    <Calendar
+                      mode="single"
+                      selected={dateFilter.to}
+                      onSelect={(date) => setDateFilter(prev => ({ ...prev, to: date }))}
+                      initialFocus
+                    />
+                  </PopoverContent>
+                </Popover>
+              </div>
+  
+              {/* View Toggle */}
+              <div className="flex items-center gap-2">
+                <Label>{t("filters.view")}:</Label>
+                <Button
+                  variant={groupByDate ? "default" : "outline"}
+                  size="sm"
+                  onClick={() => setGroupByDate(true)}
+                >
+                  {t("filters.groupedByDate")}
+                </Button>
+                <Button
+                  variant={!groupByDate ? "default" : "outline"}
+                  size="sm"
+                  onClick={() => setGroupByDate(false)}
+                >
+                  {t("filters.individualDeposits")}
+                </Button>
+              </div>
+  
+              {/* Bank Filter */}
+              <div className="flex items-center gap-2">
+                <Label>{t("filters.bank")}:</Label>
+                <Select value={bankFilter} onValueChange={setBankFilter}>
+                  <SelectTrigger className="w-[140px]">
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="all">{t("filters.allBanks")}</SelectItem>
+                    <SelectItem value="Caixa Angola">Caixa Angola</SelectItem>
+                    <SelectItem value="BAI">BAI</SelectItem>
+                  </SelectContent>
+                </Select>
+              </div>
+  
+              {/* Exclude Filter */}
+              <div className="flex items-center gap-2">
+                <Label>Exclude:</Label>
+                <Popover>
+                  <PopoverTrigger asChild>
+                    <Button
+                      variant="outline"
+                      className={cn(
+                        "w-[200px] justify-between text-left font-normal",
+                        excludeFilter.length === 0 && "text-muted-foreground"
+                      )}
+                    >
+                      {excludeFilter.length === 0 
+                        ? "Select expenses to exclude..." 
+                        : excludeFilter.length === 1 
+                          ? EXPENSE_CATEGORIES.find(cat => cat.value === excludeFilter[0])?.label || excludeFilter[0]
+                          : `${excludeFilter.length} categories excluded`
+                      }
+                      <ChevronDown className="ml-2 h-4 w-4 shrink-0 opacity-50" />
+                    </Button>
+                  </PopoverTrigger>
+                  <PopoverContent className="w-[200px] p-0" align="start">
+                    <div className="p-3">
+                      <div className="space-y-2">
+                        {EXPENSE_CATEGORIES.map((category) => (
+                          <div key={category.value} className="flex items-center space-x-2">
+                            <Checkbox
+                              id={category.value}
+                              checked={excludeFilter.includes(category.value)}
+                              onCheckedChange={(checked) => {
+                                if (checked) {
+                                  setExcludeFilter(prev => [...prev, category.value]);
+                                } else {
+                                  setExcludeFilter(prev => prev.filter(item => item !== category.value));
+                                }
+                              }}
+                            />
+                            <Label
+                              htmlFor={category.value}
+                              className="text-sm font-normal cursor-pointer"
+                            >
+                              {category.label}
+                            </Label>
+                          </div>
+                        ))}
                       </div>
-                    )}
-                  </div>
-                </PopoverContent>
-              </Popover>
+                      {excludeFilter.length > 0 && (
+                        <div className="pt-3 border-t mt-3">
+                          <Button
+                            variant="ghost"
+                            size="sm"
+                            onClick={() => setExcludeFilter([])}
+                            className="w-full text-xs"
+                          >
+                            Clear All
+                          </Button>
+                        </div>
+                      )}
+                    </div>
+                  </PopoverContent>
+                </Popover>
+              </div>
+  
+              {/* Clear Filters */}
+              <Button
+                variant="ghost"
+                size="sm"
+                onClick={() => {
+                  setDateFilter({ from: new Date(), to: new Date() });
+                  setBankFilter("all");
+                  setExcludeFilter([]);
+                }}
+              >
+                {t("filters.today")}
+              </Button>
+              <Button
+                variant="ghost"
+                size="sm"
+                onClick={() => {
+                  setDateFilter({ from: undefined, to: undefined });
+                  setBankFilter("all");
+                  setExcludeFilter([]);
+                }}
+              >
+                {t("filters.clearFilters")}
+              </Button>
             </div>
-
-            {/* Clear Filters */}
-            <Button
-              variant="ghost"
-              size="sm"
-              onClick={() => {
-                setDateFilter({ from: new Date(), to: new Date() });
-                setBankFilter("all");
-                setExcludeFilter([]);
-              }}
-            >
-              {t("filters.today")}
-            </Button>
-            <Button
-              variant="ghost"
-              size="sm"
-              onClick={() => {
-                setDateFilter({ from: undefined, to: undefined });
-                setBankFilter("all");
-                setExcludeFilter([]);
-              }}
-            >
-              {t("filters.clearFilters")}
-            </Button>
-          </div>
-        </CardContent>
-      </Card>
+          </CardContent>
+        </Card>
+      </MobileFold>
 
       {/* Deposits Table */}
       <Card>

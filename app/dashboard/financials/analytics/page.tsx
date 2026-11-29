@@ -85,7 +85,7 @@ export default function AnalyticsPage() {
           <Loader2 className="h-6 w-6 animate-spin" />
         ) : (
           <>
-            <div className="text-2xl font-bold">{formatCurrency(value || 0)}</div>
+            <div className="text-2xl font-bold whitespace-nowrap tabular-nums">{formatCurrency(value || 0)}</div>
             <p className="text-xs text-muted-foreground">
               {t("analytics.forSelectedPeriod")}
             </p>
@@ -97,12 +97,12 @@ export default function AnalyticsPage() {
 
   return (
     <div className="space-y-6">
-      <div className="flex items-center justify-between">
-        <h2 className="text-2xl font-semibold">{t("analytics.title")}</h2>
+      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+        <h2 className="text-xl sm:text-2xl font-semibold">{t("analytics.title")}</h2>
         <DateRangePicker date={dateRange} onDateChange={setDateRange} />
       </div>
 
-      <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-4">
+      <div className="kpi-strip grid gap-4 md:grid-cols-2 lg:grid-cols-4">
         {renderSummaryCard(
           t("analytics.totalRevenue"),
           (summary?.total_revenue || 0) + busStationRevenue,

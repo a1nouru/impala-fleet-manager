@@ -1,5 +1,6 @@
 "use client";
 
+import { MobileFold } from "@/components/mobile/fold"
 import { useState, useEffect, useMemo } from "react";
 import { openStoredFile } from "@/lib/storage-url";
 import { Button } from "@/components/ui/button";
@@ -407,7 +408,7 @@ export default function RentalPage() {
       </div>
 
       {/* Summary Cards */}
-      <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-5">
+      <div className="kpi-strip grid gap-4 md:grid-cols-2 lg:grid-cols-5">
         <Card>
           <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
             <CardTitle className="text-sm font-medium">{t("rental.totalRevenue")}</CardTitle>
@@ -458,56 +459,58 @@ export default function RentalPage() {
       </div>
 
       {/* Filters */}
+      <MobileFold>
       <Card>
-        <CardHeader>
-          <CardTitle className="flex items-center gap-2">
-            <Filter className="h-4 w-4" />
-            {t("filters.filters")}
-          </CardTitle>
-        </CardHeader>
-        <CardContent className="space-y-4">
-          <div className="grid gap-4 md:grid-cols-3">
-            {/* Client Filter */}
-            <div>
-              <Input
-                placeholder="Search by client name..."
-                value={clientFilter}
-                onChange={(e) => setClientFilter(e.target.value)}
-              />
+          <CardHeader className="max-sm:hidden">
+            <CardTitle className="flex items-center gap-2">
+              <Filter className="h-4 w-4" />
+              {t("filters.filters")}
+            </CardTitle>
+          </CardHeader>
+          <CardContent className="space-y-4">
+            <div className="grid gap-4 md:grid-cols-3">
+              {/* Client Filter */}
+              <div>
+                <Input
+                  placeholder="Search by client name..."
+                  value={clientFilter}
+                  onChange={(e) => setClientFilter(e.target.value)}
+                />
+              </div>
+  
+              {/* Vehicle Plate Filter */}
+              <div>
+                <Select value={vehiclePlateFilter} onValueChange={setVehiclePlateFilter}>
+                  <SelectTrigger>
+                    <SelectValue placeholder="All vehicles" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="all">All vehicles</SelectItem>
+                    {availableVehicles.map((vehicle) => (
+                      <SelectItem key={vehicle.id} value={vehicle.plate}>
+                        {vehicle.plate}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              </div>
+  
+              {/* View Toggle */}
+              <div>
+                <Select value={groupByDate ? "grouped" : "individual"} onValueChange={(value) => setGroupByDate(value === "grouped")}>
+                  <SelectTrigger>
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="grouped">{t("filters.groupedByDate")}</SelectItem>
+                    <SelectItem value="individual">Individual Rentals</SelectItem>
+                  </SelectContent>
+                </Select>
+              </div>
             </div>
-
-            {/* Vehicle Plate Filter */}
-            <div>
-              <Select value={vehiclePlateFilter} onValueChange={setVehiclePlateFilter}>
-                <SelectTrigger>
-                  <SelectValue placeholder="All vehicles" />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="all">All vehicles</SelectItem>
-                  {availableVehicles.map((vehicle) => (
-                    <SelectItem key={vehicle.id} value={vehicle.plate}>
-                      {vehicle.plate}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-            </div>
-
-            {/* View Toggle */}
-            <div>
-              <Select value={groupByDate ? "grouped" : "individual"} onValueChange={(value) => setGroupByDate(value === "grouped")}>
-                <SelectTrigger>
-                  <SelectValue />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="grouped">{t("filters.groupedByDate")}</SelectItem>
-                  <SelectItem value="individual">Individual Rentals</SelectItem>
-                </SelectContent>
-              </Select>
-            </div>
-          </div>
-        </CardContent>
-      </Card>
+          </CardContent>
+        </Card>
+      </MobileFold>
 
       {/* Rentals List */}
       <Card>

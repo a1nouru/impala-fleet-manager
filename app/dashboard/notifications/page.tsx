@@ -169,7 +169,7 @@ export default function NotificationsPage() {
       </div>
 
       {/* Statistics Cards */}
-      <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+      <div className="kpi-strip grid grid-cols-1 md:grid-cols-3 gap-4">
         <Card>
           <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
             <CardTitle className="text-sm font-medium">{t("alerts.title")}</CardTitle>
@@ -212,18 +212,18 @@ export default function NotificationsPage() {
 
       {/* Main Content Tabs */}
       <Tabs defaultValue="alerts" className="space-y-4">
-        <TabsList>
-          <TabsTrigger value="alerts" className="flex items-center gap-2">
+        <TabsList className="w-full sm:w-auto">
+          <TabsTrigger value="alerts" className="flex flex-1 items-center gap-2">
             <Bell className="h-4 w-4" />
-            {t("navigation.alerts")}
+            <span className="max-sm:sr-only">{t("navigation.alerts")}</span>
           </TabsTrigger>
-          <TabsTrigger value="history" className="flex items-center gap-2">
+          <TabsTrigger value="history" className="flex flex-1 items-center gap-2">
             <History className="h-4 w-4" />
-            {t("navigation.history")}
+            <span className="max-sm:sr-only">{t("navigation.history")}</span>
           </TabsTrigger>
-          <TabsTrigger value="settings" className="flex items-center gap-2">
+          <TabsTrigger value="settings" className="flex flex-1 items-center gap-2">
             <Settings className="h-4 w-4" />
-            {t("navigation.settings")}
+            <span className="max-sm:sr-only">{t("navigation.settings")}</span>
           </TabsTrigger>
         </TabsList>
 

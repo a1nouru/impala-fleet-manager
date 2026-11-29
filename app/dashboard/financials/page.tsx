@@ -1,5 +1,6 @@
 "use client";
 
+import { MobileFold } from "@/components/mobile/fold"
 import { useState, useEffect } from "react";
 import { openStoredFile } from "@/lib/storage-url";
 import { Button } from "@/components/ui/button";
@@ -1026,9 +1027,9 @@ export default function AllDailyReportsPage() {
   return (
     <div className="space-y-6">
       {/* Header with New Report Button and Filters */}
-      <div className="flex items-center justify-between">
-        <div className="flex items-center gap-4">
-          <h1 className="text-2xl font-semibold text-gray-800 flex items-center gap-2">
+      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+        <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+          <h1 className="text-xl sm:text-2xl font-semibold text-gray-800 flex items-center gap-2">
             <FileText className="h-6 w-6" />
             {t("allDailyReports.title")}
           </h1>
@@ -1059,7 +1060,7 @@ export default function AllDailyReportsPage() {
         
         <Dialog open={newReportDialogOpen} onOpenChange={setNewReportDialogOpen}>
           <DialogTrigger asChild>
-            <Button className="bg-black hover:bg-gray-800 text-white">
+            <Button className="w-full sm:w-auto bg-black hover:bg-gray-800 text-white">
               <PlusCircle className="h-4 w-4 mr-2" />
               {t("allDailyReports.newReport")}
             </Button>
@@ -1195,254 +1196,256 @@ export default function AllDailyReportsPage() {
       </div>
 
       {/* Filters */}
+      <MobileFold>
       <Card>
-        <CardContent className="pt-6">
-          <div className="flex flex-col items-stretch gap-3 sm:flex-row sm:flex-wrap sm:items-center sm:gap-3">
-            <div className="flex items-center gap-2 min-w-0 flex-shrink-0">
-              <Filter className="h-4 w-4" />
-              <Label className="text-sm">{t("filters.filters")}:</Label>
-            </div>
-            
-            {/* Date Range Picker */}
-            <div className="flex items-center gap-2">
-              <Label>{t("filters.from")}:</Label>
-              <Popover>
-                <PopoverTrigger asChild>
-                  <Button
-                    variant={"outline"}
-                    className={cn(
-                      "flex-1 sm:flex-none sm:w-[140px] justify-start text-left font-normal",
-                      !dateFilter.from && "text-muted-foreground"
-                    )}
-                  >
-                    <CalendarIcon className="mr-2 h-4 w-4" />
-                    {dateFilter.from ? format(dateFilter.from, "MMM dd") : t("filters.pickDate")}
-                  </Button>
-                </PopoverTrigger>
-                <PopoverContent className="w-auto p-0">
-                  <Calendar
-                    mode="single"
-                    selected={dateFilter.from}
-                    onSelect={(date) => setDateFilter(prev => ({ ...prev, from: date }))}
-                    initialFocus
-                  />
-                </PopoverContent>
-              </Popover>
-            </div>
-
-            <div className="flex items-center gap-2">
-              <Label>{t("filters.to")}:</Label>
-              <Popover>
-                <PopoverTrigger asChild>
-                  <Button
-                    variant={"outline"}
-                    className={cn(
-                      "flex-1 sm:flex-none sm:w-[140px] justify-start text-left font-normal",
-                      !dateFilter.to && "text-muted-foreground"
-                    )}
-                  >
-                    <CalendarIcon className="mr-2 h-4 w-4" />
-                    {dateFilter.to ? format(dateFilter.to, "MMM dd") : t("filters.pickDate")}
-                  </Button>
-                </PopoverTrigger>
-                <PopoverContent className="w-auto p-0">
-                  <Calendar
-                    mode="single"
-                    selected={dateFilter.to}
-                    onSelect={(date) => setDateFilter(prev => ({ ...prev, to: date }))}
-                    initialFocus
-                  />
-                </PopoverContent>
-              </Popover>
-            </div>
-
-            {/* View Toggle */}
-            <div className="flex flex-wrap items-center gap-2">
-              <Label>{t("filters.view")}:</Label>
-              <Button
-                variant={groupByDate ? "default" : "outline"}
-                size="sm"
-                className="flex-1 sm:flex-none"
-                onClick={() => setGroupByDate(true)}
-              >
-                {t("filters.groupedByDate")}
-              </Button>
-              <Button
-                variant={!groupByDate ? "default" : "outline"}
-                size="sm"
-                className="flex-1 sm:flex-none"
-                onClick={() => setGroupByDate(false)}
-              >
-                {t("filters.individualReports")}
-              </Button>
-            </div>
-
-            {/* Vehicle Type Filter */}
-            <div className="flex items-center gap-2">
-              <Label>{t("filters.reportType")}:</Label>
-              <Select 
-                value={reportTypeFilter} 
-                onValueChange={(value: "all" | "urubano" | "interprocencial") => setReportTypeFilter(value)}
-              >
-                <SelectTrigger className="flex-1 sm:flex-none sm:w-[180px]">
-                  <SelectValue />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="all">{t("filters.allVehicles")}</SelectItem>
-                  <SelectItem value="urubano">URUBANO</SelectItem>
-                  <SelectItem value="interprocencial">Interprocencial</SelectItem>
-                </SelectContent>
-              </Select>
-            </div>
-
-            {/* Vehicle Plate Filter */}
-            <div className="flex items-center gap-2">
-              <Label>{t("filters.vehiclePlate")}:</Label>
-              <Select 
-                value={vehiclePlateFilter} 
-                onValueChange={(value: string) => setVehiclePlateFilter(value)}
-              >
-                <SelectTrigger className="flex-1 sm:flex-none sm:w-[140px]">
-                  <SelectValue />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="all">{t("filters.allVehicles")}</SelectItem>
-                  {vehicles.map((vehicle) => (
-                    <SelectItem key={vehicle.id} value={vehicle.plate}>
-                      {vehicle.plate}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-            </div>
-
-            {/* Route Filter */}
-            <div className="flex items-center gap-2">
-              <Label>Route:</Label>
-              <Select 
-                value={routeFilter} 
-                onValueChange={(value: string) => setRouteFilter(value)}
-              >
-                <SelectTrigger className="flex-1 sm:flex-none sm:w-[180px]">
-                  <SelectValue />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="all">All Routes</SelectItem>
-                  <SelectItem value="LUANDA - HUAMBO">LUANDA - HUAMBO</SelectItem>
-                  <SelectItem value="LUANDA - MBANZA">LUANDA - MBANZA</SelectItem>
-                  <SelectItem value="LUANDA - LUVU">LUANDA - LUVU</SelectItem>
-                  <SelectItem value="LUANDA - SAURIMBO">LUANDA - SAURIMBO</SelectItem>
-                  <SelectItem value="HUAMBO - LUANDA">HUAMBO - LUANDA</SelectItem>
-                  <SelectItem value="MBANZA - LUANDA">MBANZA - LUANDA</SelectItem>
-                  <SelectItem value="LUVU - LUANDA">LUVU - LUANDA</SelectItem>
-                  <SelectItem value="SAURIMBO - LUANDA">SAURIMBO - LUANDA</SelectItem>
-                  <SelectItem value="MBANZA - HUAMBO">MBANZA - HUAMBO</SelectItem>
-                  <SelectItem value="HUAMBO - MBANZA">HUAMBO - MBANZA</SelectItem>
-                  <SelectItem value="CAXITO - LUANDA">CAXITO - LUANDA</SelectItem>
-                  <SelectItem value="LUANDA - CAXITO">LUANDA - CAXITO</SelectItem>
-                  <SelectItem value="UIGE - LUANDA">UIGE - LUANDA</SelectItem>
-                  <SelectItem value="LUANDA - UIGE">LUANDA - UIGE</SelectItem>
-                  <SelectItem value="BENGUELA - LUANDA">BENGUELA - LUANDA</SelectItem>
-                  <SelectItem value="LUANDA - BENGUELA">LUANDA - BENGUELA</SelectItem>
-                  <SelectItem value="URUBANO">URUBANO</SelectItem>
-                </SelectContent>
-              </Select>
-            </div>
-
-            {/* Exclude Filter */}
-            <div className="flex items-center gap-2">
-              <Label>Exclude:</Label>
-              <Popover>
-                <PopoverTrigger asChild>
-                  <Button
-                    variant="outline"
-                    className={cn(
-                      "flex-1 sm:flex-none sm:w-[180px] justify-between text-left font-normal",
-                      excludeFilter.length === 0 && "text-muted-foreground"
-                    )}
-                  >
-                    <span className="truncate">
-                      {excludeFilter.length === 0 
-                        ? "Select expenses..." 
-                        : excludeFilter.length === 1 
-                          ? EXPENSE_CATEGORIES.find(cat => cat.value === excludeFilter[0])?.label || excludeFilter[0]
-                          : `${excludeFilter.length} excluded`
-                      }
-                    </span>
-                    <ChevronDown className="ml-2 h-4 w-4 shrink-0 opacity-50" />
-                  </Button>
-                </PopoverTrigger>
-                <PopoverContent className="w-[160px] sm:w-[180px] p-0" align="start">
-                  <div className="p-3">
-                    <div className="space-y-2">
-                      {EXPENSE_CATEGORIES.map((category) => (
-                        <div key={category.value} className="flex items-center space-x-2">
-                          <Checkbox
-                            id={category.value}
-                            checked={excludeFilter.includes(category.value)}
-                            onCheckedChange={(checked) => {
-                              if (checked) {
-                                setExcludeFilter(prev => [...prev, category.value]);
-                              } else {
-                                setExcludeFilter(prev => prev.filter(item => item !== category.value));
-                              }
-                            }}
-                          />
-                          <Label
-                            htmlFor={category.value}
-                            className="text-sm font-normal cursor-pointer"
-                          >
-                            {category.label}
-                          </Label>
-                        </div>
-                      ))}
-                    </div>
-                    {excludeFilter.length > 0 && (
-                      <div className="pt-3 border-t mt-3">
-                        <Button
-                          variant="ghost"
-                          size="sm"
-                          onClick={() => setExcludeFilter([])}
-                          className="w-full text-xs"
-                        >
-                          Clear All
-                        </Button>
+          <CardContent className="pt-6">
+            <div className="flex flex-col items-stretch gap-3 sm:flex-row sm:flex-wrap sm:items-center sm:gap-3">
+              <div className="max-sm:hidden flex items-center gap-2 min-w-0 flex-shrink-0">
+                <Filter className="h-4 w-4" />
+                <Label className="text-sm">{t("filters.filters")}:</Label>
+              </div>
+              
+              {/* Date Range Picker */}
+              <div className="flex items-center gap-2">
+                <Label>{t("filters.from")}:</Label>
+                <Popover>
+                  <PopoverTrigger asChild>
+                    <Button
+                      variant={"outline"}
+                      className={cn(
+                        "flex-1 sm:flex-none sm:w-[140px] justify-start text-left font-normal",
+                        !dateFilter.from && "text-muted-foreground"
+                      )}
+                    >
+                      <CalendarIcon className="mr-2 h-4 w-4" />
+                      {dateFilter.from ? format(dateFilter.from, "MMM dd") : t("filters.pickDate")}
+                    </Button>
+                  </PopoverTrigger>
+                  <PopoverContent className="w-auto p-0">
+                    <Calendar
+                      mode="single"
+                      selected={dateFilter.from}
+                      onSelect={(date) => setDateFilter(prev => ({ ...prev, from: date }))}
+                      initialFocus
+                    />
+                  </PopoverContent>
+                </Popover>
+              </div>
+  
+              <div className="flex items-center gap-2">
+                <Label>{t("filters.to")}:</Label>
+                <Popover>
+                  <PopoverTrigger asChild>
+                    <Button
+                      variant={"outline"}
+                      className={cn(
+                        "flex-1 sm:flex-none sm:w-[140px] justify-start text-left font-normal",
+                        !dateFilter.to && "text-muted-foreground"
+                      )}
+                    >
+                      <CalendarIcon className="mr-2 h-4 w-4" />
+                      {dateFilter.to ? format(dateFilter.to, "MMM dd") : t("filters.pickDate")}
+                    </Button>
+                  </PopoverTrigger>
+                  <PopoverContent className="w-auto p-0">
+                    <Calendar
+                      mode="single"
+                      selected={dateFilter.to}
+                      onSelect={(date) => setDateFilter(prev => ({ ...prev, to: date }))}
+                      initialFocus
+                    />
+                  </PopoverContent>
+                </Popover>
+              </div>
+  
+              {/* View Toggle */}
+              <div className="flex flex-wrap items-center gap-2">
+                <Label>{t("filters.view")}:</Label>
+                <Button
+                  variant={groupByDate ? "default" : "outline"}
+                  size="sm"
+                  className="flex-1 sm:flex-none"
+                  onClick={() => setGroupByDate(true)}
+                >
+                  {t("filters.groupedByDate")}
+                </Button>
+                <Button
+                  variant={!groupByDate ? "default" : "outline"}
+                  size="sm"
+                  className="flex-1 sm:flex-none"
+                  onClick={() => setGroupByDate(false)}
+                >
+                  {t("filters.individualReports")}
+                </Button>
+              </div>
+  
+              {/* Vehicle Type Filter */}
+              <div className="flex items-center gap-2">
+                <Label>{t("filters.reportType")}:</Label>
+                <Select 
+                  value={reportTypeFilter} 
+                  onValueChange={(value: "all" | "urubano" | "interprocencial") => setReportTypeFilter(value)}
+                >
+                  <SelectTrigger className="flex-1 sm:flex-none sm:w-[180px]">
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="all">{t("filters.allVehicles")}</SelectItem>
+                    <SelectItem value="urubano">URUBANO</SelectItem>
+                    <SelectItem value="interprocencial">Interprocencial</SelectItem>
+                  </SelectContent>
+                </Select>
+              </div>
+  
+              {/* Vehicle Plate Filter */}
+              <div className="flex items-center gap-2">
+                <Label>{t("filters.vehiclePlate")}:</Label>
+                <Select 
+                  value={vehiclePlateFilter} 
+                  onValueChange={(value: string) => setVehiclePlateFilter(value)}
+                >
+                  <SelectTrigger className="flex-1 sm:flex-none sm:w-[140px]">
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="all">{t("filters.allVehicles")}</SelectItem>
+                    {vehicles.map((vehicle) => (
+                      <SelectItem key={vehicle.id} value={vehicle.plate}>
+                        {vehicle.plate}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              </div>
+  
+              {/* Route Filter */}
+              <div className="flex items-center gap-2">
+                <Label>Route:</Label>
+                <Select 
+                  value={routeFilter} 
+                  onValueChange={(value: string) => setRouteFilter(value)}
+                >
+                  <SelectTrigger className="flex-1 sm:flex-none sm:w-[180px]">
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="all">All Routes</SelectItem>
+                    <SelectItem value="LUANDA - HUAMBO">LUANDA - HUAMBO</SelectItem>
+                    <SelectItem value="LUANDA - MBANZA">LUANDA - MBANZA</SelectItem>
+                    <SelectItem value="LUANDA - LUVU">LUANDA - LUVU</SelectItem>
+                    <SelectItem value="LUANDA - SAURIMBO">LUANDA - SAURIMBO</SelectItem>
+                    <SelectItem value="HUAMBO - LUANDA">HUAMBO - LUANDA</SelectItem>
+                    <SelectItem value="MBANZA - LUANDA">MBANZA - LUANDA</SelectItem>
+                    <SelectItem value="LUVU - LUANDA">LUVU - LUANDA</SelectItem>
+                    <SelectItem value="SAURIMBO - LUANDA">SAURIMBO - LUANDA</SelectItem>
+                    <SelectItem value="MBANZA - HUAMBO">MBANZA - HUAMBO</SelectItem>
+                    <SelectItem value="HUAMBO - MBANZA">HUAMBO - MBANZA</SelectItem>
+                    <SelectItem value="CAXITO - LUANDA">CAXITO - LUANDA</SelectItem>
+                    <SelectItem value="LUANDA - CAXITO">LUANDA - CAXITO</SelectItem>
+                    <SelectItem value="UIGE - LUANDA">UIGE - LUANDA</SelectItem>
+                    <SelectItem value="LUANDA - UIGE">LUANDA - UIGE</SelectItem>
+                    <SelectItem value="BENGUELA - LUANDA">BENGUELA - LUANDA</SelectItem>
+                    <SelectItem value="LUANDA - BENGUELA">LUANDA - BENGUELA</SelectItem>
+                    <SelectItem value="URUBANO">URUBANO</SelectItem>
+                  </SelectContent>
+                </Select>
+              </div>
+  
+              {/* Exclude Filter */}
+              <div className="flex items-center gap-2">
+                <Label>Exclude:</Label>
+                <Popover>
+                  <PopoverTrigger asChild>
+                    <Button
+                      variant="outline"
+                      className={cn(
+                        "flex-1 sm:flex-none sm:w-[180px] justify-between text-left font-normal",
+                        excludeFilter.length === 0 && "text-muted-foreground"
+                      )}
+                    >
+                      <span className="truncate">
+                        {excludeFilter.length === 0 
+                          ? "Select expenses..." 
+                          : excludeFilter.length === 1 
+                            ? EXPENSE_CATEGORIES.find(cat => cat.value === excludeFilter[0])?.label || excludeFilter[0]
+                            : `${excludeFilter.length} excluded`
+                        }
+                      </span>
+                      <ChevronDown className="ml-2 h-4 w-4 shrink-0 opacity-50" />
+                    </Button>
+                  </PopoverTrigger>
+                  <PopoverContent className="w-[160px] sm:w-[180px] p-0" align="start">
+                    <div className="p-3">
+                      <div className="space-y-2">
+                        {EXPENSE_CATEGORIES.map((category) => (
+                          <div key={category.value} className="flex items-center space-x-2">
+                            <Checkbox
+                              id={category.value}
+                              checked={excludeFilter.includes(category.value)}
+                              onCheckedChange={(checked) => {
+                                if (checked) {
+                                  setExcludeFilter(prev => [...prev, category.value]);
+                                } else {
+                                  setExcludeFilter(prev => prev.filter(item => item !== category.value));
+                                }
+                              }}
+                            />
+                            <Label
+                              htmlFor={category.value}
+                              className="text-sm font-normal cursor-pointer"
+                            >
+                              {category.label}
+                            </Label>
+                          </div>
+                        ))}
                       </div>
-                    )}
-                  </div>
-                </PopoverContent>
-              </Popover>
+                      {excludeFilter.length > 0 && (
+                        <div className="pt-3 border-t mt-3">
+                          <Button
+                            variant="ghost"
+                            size="sm"
+                            onClick={() => setExcludeFilter([])}
+                            className="w-full text-xs"
+                          >
+                            Clear All
+                          </Button>
+                        </div>
+                      )}
+                    </div>
+                  </PopoverContent>
+                </Popover>
+              </div>
+  
+              {/* Clear Filters */}
+              <Button
+                variant="ghost"
+                size="sm"
+                onClick={() => {
+                  setDateFilter({ from: undefined, to: undefined });
+                  setReportTypeFilter("all");
+                  setVehiclePlateFilter("all");
+                  setRouteFilter("all");
+                  setExcludeFilter([]);
+                }}
+              >
+                {t("filters.clearFilters")}
+              </Button>
+  
+              {/* Download Button */}
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={() => setDownloadDialogOpen(true)}
+                className="h-9"
+              >
+                <Download className="h-4 w-4 mr-2" />
+                <span className="hidden sm:inline">Download</span>
+                <span className="sm:hidden">Excel</span>
+              </Button>
             </div>
-
-            {/* Clear Filters */}
-            <Button
-              variant="ghost"
-              size="sm"
-              onClick={() => {
-                setDateFilter({ from: undefined, to: undefined });
-                setReportTypeFilter("all");
-                setVehiclePlateFilter("all");
-                setRouteFilter("all");
-                setExcludeFilter([]);
-              }}
-            >
-              {t("filters.clearFilters")}
-            </Button>
-
-            {/* Download Button */}
-            <Button
-              variant="outline"
-              size="sm"
-              onClick={() => setDownloadDialogOpen(true)}
-              className="h-9"
-            >
-              <Download className="h-4 w-4 mr-2" />
-              <span className="hidden sm:inline">Download</span>
-              <span className="sm:hidden">Excel</span>
-            </Button>
-          </div>
-        </CardContent>
-      </Card>
+          </CardContent>
+        </Card>
+      </MobileFold>
 
       {/* Reports Table */}
       <Card>
@@ -1485,18 +1488,18 @@ export default function AllDailyReportsPage() {
                           {group.reports.map(r => r.vehicles?.plate).join(', ')}
                         </p>
                       </div>
-                      <div className="grid grid-cols-3 gap-2 text-sm">
-                        <div>
-                          <p className="text-xs text-muted-foreground">{t("table.totalRevenue")}</p>
-                          <p className="break-words">{formatCurrency(group.totalRevenue)}</p>
+                      <div className="space-y-1 text-sm">
+                        <div className="flex items-baseline justify-between gap-3">
+                          <p className="text-muted-foreground">{t("table.totalRevenue")}</p>
+                          <p className="whitespace-nowrap tabular-nums">{formatCurrency(group.totalRevenue)}</p>
                         </div>
-                        <div>
-                          <p className="text-xs text-muted-foreground">{t("table.totalExpenses")}</p>
-                          <p className="break-words">{formatCurrency(group.totalExpenses)}</p>
+                        <div className="flex items-baseline justify-between gap-3">
+                          <p className="text-muted-foreground">{t("table.totalExpenses")}</p>
+                          <p className="whitespace-nowrap tabular-nums">{formatCurrency(group.totalExpenses)}</p>
                         </div>
-                        <div>
-                          <p className="text-xs text-muted-foreground">{t("table.netBalance")}</p>
-                          <p className={cn("break-words", group.netBalance >= 0 ? "text-green-600" : "text-red-600")}>
+                        <div className="flex items-baseline justify-between gap-3">
+                          <p className="text-muted-foreground">{t("table.netBalance")}</p>
+                          <p className={cn("whitespace-nowrap tabular-nums", group.netBalance >= 0 ? "text-green-600" : "text-red-600")}>
                             {formatCurrency(group.netBalance)}
                           </p>
                         </div>
@@ -1539,18 +1542,18 @@ export default function AllDailyReportsPage() {
               <Card className="border-2">
                 <CardContent className="p-4">
                   <p className="font-bold mb-2">{t("table.total")}</p>
-                  <div className="grid grid-cols-3 gap-2 text-sm">
-                    <div>
-                      <p className="text-xs text-muted-foreground">{t("table.totalRevenue")}</p>
-                      <p className="font-bold break-words">{formatCurrency(displayData.reduce((acc, group) => acc + group.totalRevenue, 0))}</p>
+                  <div className="space-y-1 text-sm">
+                    <div className="flex items-baseline justify-between gap-3">
+                      <p className="text-muted-foreground">{t("table.totalRevenue")}</p>
+                      <p className="font-bold whitespace-nowrap tabular-nums">{formatCurrency(displayData.reduce((acc, group) => acc + group.totalRevenue, 0))}</p>
                     </div>
-                    <div>
-                      <p className="text-xs text-muted-foreground">{t("table.totalExpenses")}</p>
-                      <p className="font-bold break-words">{formatCurrency(displayData.reduce((acc, group) => acc + group.totalExpenses, 0))}</p>
+                    <div className="flex items-baseline justify-between gap-3">
+                      <p className="text-muted-foreground">{t("table.totalExpenses")}</p>
+                      <p className="font-bold whitespace-nowrap tabular-nums">{formatCurrency(displayData.reduce((acc, group) => acc + group.totalExpenses, 0))}</p>
                     </div>
-                    <div>
-                      <p className="text-xs text-muted-foreground">{t("table.netBalance")}</p>
-                      <p className="font-bold break-words">{formatCurrency(displayData.reduce((acc, group) => acc + group.netBalance, 0))}</p>
+                    <div className="flex items-baseline justify-between gap-3">
+                      <p className="text-muted-foreground">{t("table.netBalance")}</p>
+                      <p className="font-bold whitespace-nowrap tabular-nums">{formatCurrency(displayData.reduce((acc, group) => acc + group.netBalance, 0))}</p>
                     </div>
                   </div>
                 </CardContent>
@@ -1681,8 +1684,8 @@ export default function AllDailyReportsPage() {
                           <div className="flex items-center justify-between gap-2 flex-wrap">
                             <div className="min-w-0">
                               <div className="flex items-center gap-2 flex-wrap">
-                                <span className="font-medium break-words">{format(parseISO(report.report_date), "PP")}</span>
-                                <span className="break-words">{report.vehicles?.plate}</span>
+                                <span className="font-medium whitespace-nowrap">{format(parseISO(report.report_date), "PP")}</span>
+                                <span className="whitespace-nowrap">{report.vehicles?.plate}</span>
                                 {isAgasekeVehicle(report.vehicles?.plate) && (
                                   <Badge variant="outline" className="text-xs bg-blue-50 text-blue-600 border-blue-200">
                                     {t("status.agaseke")}
@@ -1701,23 +1704,23 @@ export default function AllDailyReportsPage() {
                             </Badge>
                           </div>
                           <p className="text-sm text-muted-foreground break-words">{report.route}</p>
-                          <div className="grid grid-cols-3 gap-2 text-sm">
-                            <div>
-                              <p className="text-xs text-muted-foreground">{t("table.revenue")}</p>
-                              <p className="break-words">{formatCurrency(calculateTotalRevenue(report))}</p>
+                          <div className="space-y-1 text-sm">
+                            <div className="flex items-baseline justify-between gap-3">
+                              <p className="text-muted-foreground">{t("table.revenue")}</p>
+                              <p className="whitespace-nowrap tabular-nums">{formatCurrency(calculateTotalRevenue(report))}</p>
                             </div>
-                            <div>
-                              <p className="text-xs text-muted-foreground">{t("table.expenses")}</p>
+                            <div className="flex items-baseline justify-between gap-3">
+                              <p className="text-muted-foreground">{t("table.expenses")}</p>
                               <div className="flex items-center gap-1">
-                                <p className="break-words">{formatCurrency(totalExpenses)}</p>
+                                <p className="whitespace-nowrap tabular-nums">{formatCurrency(totalExpenses)}</p>
                                 {(!report.daily_expenses || report.daily_expenses.length === 0) && (
                                   <div className="w-2 h-2 bg-red-500 rounded-full flex-shrink-0" title={t("expenses.noExpensesIndicator")}></div>
                                 )}
                               </div>
                             </div>
-                            <div>
-                              <p className="text-xs text-muted-foreground">{t("table.net")}</p>
-                              <p className={cn("break-words", netBalance >= 0 ? "text-green-600" : "text-red-600")}>
+                            <div className="flex items-baseline justify-between gap-3">
+                              <p className="text-muted-foreground">{t("table.net")}</p>
+                              <p className={cn("whitespace-nowrap tabular-nums", netBalance >= 0 ? "text-green-600" : "text-red-600")}>
                                 {formatCurrency(netBalance)}
                               </p>
                             </div>

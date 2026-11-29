@@ -126,7 +126,7 @@ export default function DriverRecordsPage() {
             </p>
           )}
 
-          <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-5">
+          <div className="kpi-strip grid gap-4 sm:grid-cols-2 lg:grid-cols-5">
             <Kpi icon={Award} title="Raise-eligible" value={ranked.filter((s) => s.tier === "raise").length}
               note={`Score ${TIERS.raise}+ of ${ranked.length} ranked`} />
             <Kpi icon={Gauge} title="Median score" value={median(ranked.map((s) => s.score!))}

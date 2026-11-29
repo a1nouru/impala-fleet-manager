@@ -1,5 +1,6 @@
 "use client";
 
+import { MobileFold } from "@/components/mobile/fold"
 import { useState, useEffect } from "react";
 import { signStoredUrls } from "@/lib/storage-url";
 import { Button } from "@/components/ui/button";
@@ -550,92 +551,94 @@ export default function VehicleDamagesPage() {
       )}
 
       {/* Date Filter */}
+      <MobileFold label="Date range">
       <Card>
-        <CardContent className="pt-6">
-          <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:gap-4 sm:flex-wrap">
-            <div className="flex items-center gap-2">
-              <CalendarIcon className="h-4 w-4 shrink-0" />
-              <Label className="break-words">{t("filters.filterByDateRange")}</Label>
+          <CardContent className="pt-6">
+            <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:gap-4 sm:flex-wrap">
+              <div className="max-sm:hidden flex items-center gap-2">
+                <CalendarIcon className="h-4 w-4 shrink-0" />
+                <Label className="break-words">{t("filters.filterByDateRange")}</Label>
+              </div>
+  
+              <div className="flex items-center gap-2 min-w-0">
+                <Label className="shrink-0">{t("filters.from")}</Label>
+                <Popover>
+                  <PopoverTrigger asChild>
+                    <Button
+                      variant={"outline"}
+                      className={cn(
+                        "flex-1 min-w-0 sm:flex-none sm:w-[140px] justify-start text-left font-normal",
+                        !dateFilter.from && "text-muted-foreground"
+                      )}
+                    >
+                      <CalendarIcon className="mr-2 h-4 w-4" />
+                      {dateFilter.from ? format(dateFilter.from, "MMM dd") : t("filters.pickDate")}
+                    </Button>
+                  </PopoverTrigger>
+                  <PopoverContent className="w-auto p-0">
+                    <Calendar
+                      mode="single"
+                      selected={dateFilter.from}
+                      onSelect={(date) => setDateFilter(prev => ({ ...prev, from: date }))}
+                      initialFocus
+                    />
+                  </PopoverContent>
+                </Popover>
+              </div>
+  
+              <div className="flex items-center gap-2 min-w-0">
+                <Label className="shrink-0">{t("filters.to")}</Label>
+                <Popover>
+                  <PopoverTrigger asChild>
+                    <Button
+                      variant={"outline"}
+                      className={cn(
+                        "flex-1 min-w-0 sm:flex-none sm:w-[140px] justify-start text-left font-normal",
+                        !dateFilter.to && "text-muted-foreground"
+                      )}
+                    >
+                      <CalendarIcon className="mr-2 h-4 w-4" />
+                      {dateFilter.to ? format(dateFilter.to, "MMM dd") : t("filters.pickDate")}
+                    </Button>
+                  </PopoverTrigger>
+                  <PopoverContent className="w-auto p-0">
+                    <Calendar
+                      mode="single"
+                      selected={dateFilter.to}
+                      onSelect={(date) => setDateFilter(prev => ({ ...prev, to: date }))}
+                      initialFocus
+                    />
+                  </PopoverContent>
+                </Popover>
+              </div>
+  
+              <Button
+                variant="ghost"
+                size="sm"
+                className="w-full sm:w-auto"
+                onClick={() => {
+                  setDateFilter({
+                    from: startOfMonth(new Date()),
+                    to: endOfMonth(new Date()),
+                  });
+                }}
+              >
+                {t("filters.resetToCurrentMonth")}
+              </Button>
             </div>
-
-            <div className="flex items-center gap-2 min-w-0">
-              <Label className="shrink-0">{t("filters.from")}</Label>
-              <Popover>
-                <PopoverTrigger asChild>
-                  <Button
-                    variant={"outline"}
-                    className={cn(
-                      "flex-1 min-w-0 sm:flex-none sm:w-[140px] justify-start text-left font-normal",
-                      !dateFilter.from && "text-muted-foreground"
-                    )}
-                  >
-                    <CalendarIcon className="mr-2 h-4 w-4" />
-                    {dateFilter.from ? format(dateFilter.from, "MMM dd") : t("filters.pickDate")}
-                  </Button>
-                </PopoverTrigger>
-                <PopoverContent className="w-auto p-0">
-                  <Calendar
-                    mode="single"
-                    selected={dateFilter.from}
-                    onSelect={(date) => setDateFilter(prev => ({ ...prev, from: date }))}
-                    initialFocus
-                  />
-                </PopoverContent>
-              </Popover>
-            </div>
-
-            <div className="flex items-center gap-2 min-w-0">
-              <Label className="shrink-0">{t("filters.to")}</Label>
-              <Popover>
-                <PopoverTrigger asChild>
-                  <Button
-                    variant={"outline"}
-                    className={cn(
-                      "flex-1 min-w-0 sm:flex-none sm:w-[140px] justify-start text-left font-normal",
-                      !dateFilter.to && "text-muted-foreground"
-                    )}
-                  >
-                    <CalendarIcon className="mr-2 h-4 w-4" />
-                    {dateFilter.to ? format(dateFilter.to, "MMM dd") : t("filters.pickDate")}
-                  </Button>
-                </PopoverTrigger>
-                <PopoverContent className="w-auto p-0">
-                  <Calendar
-                    mode="single"
-                    selected={dateFilter.to}
-                    onSelect={(date) => setDateFilter(prev => ({ ...prev, to: date }))}
-                    initialFocus
-                  />
-                </PopoverContent>
-              </Popover>
-            </div>
-
-            <Button
-              variant="ghost"
-              size="sm"
-              className="w-full sm:w-auto"
-              onClick={() => {
-                setDateFilter({
-                  from: startOfMonth(new Date()),
-                  to: endOfMonth(new Date()),
-                });
-              }}
-            >
-              {t("filters.resetToCurrentMonth")}
-            </Button>
-          </div>
-        </CardContent>
-      </Card>
+          </CardContent>
+        </Card>
+      </MobileFold>
 
       {/* Summary Cards */}
-      <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-4">
+      <div className="kpi-strip grid gap-4 md:grid-cols-2 lg:grid-cols-4">
         <Card>
           <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
             <CardTitle className="text-sm font-medium">{t("summary.totalDamagesValue")}</CardTitle>
             <DollarSign className="h-4 w-4 text-muted-foreground" />
           </CardHeader>
           <CardContent>
-            <div className="text-xl sm:text-2xl font-bold break-words">{formatCurrency(summary.total_damages_value)}</div>
+            <div className="text-xl sm:text-2xl font-bold whitespace-nowrap tabular-nums">{formatCurrency(summary.total_damages_value)}</div>
             <p className="text-xs text-muted-foreground">{t("summary.thisMonth")}</p>
           </CardContent>
         </Card>
@@ -646,7 +649,7 @@ export default function VehicleDamagesPage() {
             <TrendingDown className="h-4 w-4 text-muted-foreground" />
           </CardHeader>
           <CardContent>
-            <div className="text-xl sm:text-2xl font-bold text-yellow-600 break-words">{formatCurrency(summary.total_deductions_this_month)}</div>
+            <div className="text-xl sm:text-2xl font-bold text-yellow-600 whitespace-nowrap tabular-nums">{formatCurrency(summary.total_deductions_this_month)}</div>
             <p className="text-xs text-muted-foreground">{t("summary.toBeDeductedThisMonth")}</p>
           </CardContent>
         </Card>

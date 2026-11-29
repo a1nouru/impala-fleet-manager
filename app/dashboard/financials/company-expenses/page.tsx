@@ -1,5 +1,6 @@
 "use client";
 
+import { MobileFold } from "@/components/mobile/fold"
 import { useState, useEffect } from "react";
 import { openStoredFile } from "@/lib/storage-url";
 import { Button } from "@/components/ui/button";
@@ -585,9 +586,9 @@ export default function CompanyExpensesPage() {
   return (
     <div className="space-y-6">
       {/* Header */}
-      <div className="flex items-center justify-between">
-        <div className="flex items-center gap-4">
-          <h1 className="text-2xl font-semibold text-gray-800 flex items-center gap-2">
+      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+        <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+          <h1 className="text-xl sm:text-2xl font-semibold text-gray-800 flex items-center gap-2">
             <Receipt className="h-6 w-6" />
             {t("companyExpenses.title")}
           </h1>
@@ -598,7 +599,7 @@ export default function CompanyExpensesPage() {
         
         <Dialog open={addExpenseDialogOpen} onOpenChange={setAddExpenseDialogOpen}>
           <DialogTrigger asChild>
-            <Button className="bg-black hover:bg-gray-800 text-white">
+            <Button className="w-full sm:w-auto bg-black hover:bg-gray-800 text-white">
               <PlusCircle className="h-4 w-4 mr-2" />
               {t("companyExpenses.addExpense")}
             </Button>
@@ -805,120 +806,122 @@ export default function CompanyExpensesPage() {
       </div>
 
       {/* Filters */}
+      <MobileFold>
       <Card>
-        <CardContent className="pt-6">
-          <div className="flex items-center gap-4 flex-wrap">
-            <div className="flex items-center gap-2">
-              <Filter className="h-4 w-4" />
-              <Label>{t("filters.filters")}:</Label>
-            </div>
-            
-            {/* Search Filter */}
-            <div className="flex items-center gap-2">
-              <Label>{t("filters.search") || "Search"}:</Label>
-              <div className="relative">
-                <Input
-                  type="text"
-                  placeholder="Search description or category..."
-                  value={searchTerm}
-                  onChange={(e) => setSearchTerm(e.target.value)}
-                  className="w-64 pr-8"
-                />
-                <Search className="absolute right-2 top-2.5 h-4 w-4 text-muted-foreground" />
-                {searchTerm && (
-                  <Button
-                    variant="ghost"
-                    size="sm"
-                    onClick={() => setSearchTerm("")}
-                    className="absolute right-8 top-1 h-6 w-6 p-0 hover:bg-gray-100"
-                  >
-                    <X className="h-3 w-3" />
-                  </Button>
-                )}
+          <CardContent className="pt-6">
+            <div className="flex flex-col items-stretch gap-3 sm:flex-row sm:flex-wrap sm:items-center sm:gap-4">
+              <div className="max-sm:hidden flex items-center gap-2">
+                <Filter className="h-4 w-4" />
+                <Label>{t("filters.filters")}:</Label>
               </div>
-            </div>
-            
-            {/* Date Range Picker */}
-            <div className="flex items-center gap-2">
-              <Label>{t("filters.from")}:</Label>
-              <Popover>
-                <PopoverTrigger asChild>
-                  <Button
-                    variant={"outline"}
-                    className={cn(
-                      "w-[140px] justify-start text-left font-normal",
-                      !dateFilter.from && "text-muted-foreground"
-                    )}
-                  >
-                    <CalendarIcon className="mr-2 h-4 w-4" />
-                    {dateFilter.from ? format(dateFilter.from, "MMM dd") : t("filters.pickDate")}
-                  </Button>
-                </PopoverTrigger>
-                <PopoverContent className="w-auto p-0">
-                  <Calendar
-                    mode="single"
-                    selected={dateFilter.from}
-                    onSelect={(date) => setDateFilter(prev => ({ ...prev, from: date }))}
-                    initialFocus
+              
+              {/* Search Filter */}
+              <div className="flex items-center gap-2">
+                <Label>{t("filters.search") || "Search"}:</Label>
+                <div className="relative flex-1">
+                  <Input
+                    type="text"
+                    placeholder="Search description or category..."
+                    value={searchTerm}
+                    onChange={(e) => setSearchTerm(e.target.value)}
+                    className="w-full sm:w-64 pr-8"
                   />
-                </PopoverContent>
-              </Popover>
+                  <Search className="absolute right-2 top-2.5 h-4 w-4 text-muted-foreground" />
+                  {searchTerm && (
+                    <Button
+                      variant="ghost"
+                      size="sm"
+                      onClick={() => setSearchTerm("")}
+                      className="absolute right-8 top-1 h-6 w-6 p-0 hover:bg-gray-100"
+                    >
+                      <X className="h-3 w-3" />
+                    </Button>
+                  )}
+                </div>
+              </div>
+              
+              {/* Date Range Picker */}
+              <div className="flex items-center gap-2">
+                <Label>{t("filters.from")}:</Label>
+                <Popover>
+                  <PopoverTrigger asChild>
+                    <Button
+                      variant={"outline"}
+                      className={cn(
+                        "flex-1 sm:flex-none sm:w-[140px] justify-start text-left font-normal",
+                        !dateFilter.from && "text-muted-foreground"
+                      )}
+                    >
+                      <CalendarIcon className="mr-2 h-4 w-4" />
+                      {dateFilter.from ? format(dateFilter.from, "MMM dd") : t("filters.pickDate")}
+                    </Button>
+                  </PopoverTrigger>
+                  <PopoverContent className="w-auto p-0">
+                    <Calendar
+                      mode="single"
+                      selected={dateFilter.from}
+                      onSelect={(date) => setDateFilter(prev => ({ ...prev, from: date }))}
+                      initialFocus
+                    />
+                  </PopoverContent>
+                </Popover>
+              </div>
+  
+              <div className="flex items-center gap-2">
+                <Label>{t("filters.to")}:</Label>
+                <Popover>
+                  <PopoverTrigger asChild>
+                    <Button
+                      variant={"outline"}
+                      className={cn(
+                        "flex-1 sm:flex-none sm:w-[140px] justify-start text-left font-normal",
+                        !dateFilter.to && "text-muted-foreground"
+                      )}
+                    >
+                      <CalendarIcon className="mr-2 h-4 w-4" />
+                      {dateFilter.to ? format(dateFilter.to, "MMM dd") : t("filters.pickDate")}
+                    </Button>
+                  </PopoverTrigger>
+                  <PopoverContent className="w-auto p-0">
+                    <Calendar
+                      mode="single"
+                      selected={dateFilter.to}
+                      onSelect={(date) => setDateFilter(prev => ({ ...prev, to: date }))}
+                      initialFocus
+                    />
+                  </PopoverContent>
+                </Popover>
+              </div>
+  
+  
+  
+              {/* Clear Filters */}
+              <Button
+                variant="ghost"
+                size="sm"
+                onClick={() => {
+                  setDateFilter({ from: new Date(), to: new Date() });
+                  setCategoryFilter("all");
+                  setSearchTerm("");
+                }}
+              >
+                {t("filters.today")}
+              </Button>
+              <Button
+                variant="ghost"
+                size="sm"
+                onClick={() => {
+                  setDateFilter({ from: undefined, to: undefined });
+                  setCategoryFilter("all");
+                  setSearchTerm("");
+                }}
+              >
+                {t("filters.clearFilters")}
+              </Button>
             </div>
-
-            <div className="flex items-center gap-2">
-              <Label>{t("filters.to")}:</Label>
-              <Popover>
-                <PopoverTrigger asChild>
-                  <Button
-                    variant={"outline"}
-                    className={cn(
-                      "w-[140px] justify-start text-left font-normal",
-                      !dateFilter.to && "text-muted-foreground"
-                    )}
-                  >
-                    <CalendarIcon className="mr-2 h-4 w-4" />
-                    {dateFilter.to ? format(dateFilter.to, "MMM dd") : t("filters.pickDate")}
-                  </Button>
-                </PopoverTrigger>
-                <PopoverContent className="w-auto p-0">
-                  <Calendar
-                    mode="single"
-                    selected={dateFilter.to}
-                    onSelect={(date) => setDateFilter(prev => ({ ...prev, to: date }))}
-                    initialFocus
-                  />
-                </PopoverContent>
-              </Popover>
-            </div>
-
-
-
-            {/* Clear Filters */}
-            <Button
-              variant="ghost"
-              size="sm"
-              onClick={() => {
-                setDateFilter({ from: new Date(), to: new Date() });
-                setCategoryFilter("all");
-                setSearchTerm("");
-              }}
-            >
-              {t("filters.today")}
-            </Button>
-            <Button
-              variant="ghost"
-              size="sm"
-              onClick={() => {
-                setDateFilter({ from: undefined, to: undefined });
-                setCategoryFilter("all");
-                setSearchTerm("");
-              }}
-            >
-              {t("filters.clearFilters")}
-            </Button>
-          </div>
-        </CardContent>
-      </Card>
+          </CardContent>
+        </Card>
+      </MobileFold>
 
       {/* Expenses Table */}
       <Card>

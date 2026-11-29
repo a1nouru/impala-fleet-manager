@@ -89,6 +89,10 @@ const CustomTooltip = ({ active, payload, label, formatter }: any) => {
 };
 
 // Format currency for Angola Kwanza
+/** Axis ticks: "7.5M" fits a phone-width chart where "AOA 7,500,000" gets clipped. */
+const formatAxis = (value: number) =>
+  value.toLocaleString("en-US", { notation: "compact", maximumFractionDigits: 1 });
+
 const formatCurrency = (value: number) => {
   return value.toLocaleString("en-US", {
     style: "currency",
@@ -209,8 +213,8 @@ export function OverviewChart({ dateRange }: OverviewChartProps) {
   return (
     <Card className="w-full">
       <CardHeader className="pb-4">
-        <div className="flex items-center justify-between">
-          <CardTitle className="text-xl font-semibold flex items-center gap-2">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <CardTitle className="text-lg sm:text-xl font-semibold flex items-center gap-2 whitespace-nowrap">
             <Activity className="h-5 w-5" />
             Financial Overview
           </CardTitle>
@@ -282,7 +286,7 @@ export function OverviewChart({ dateRange }: OverviewChartProps) {
                     fontSize={12}
                     tickLine={false}
                     axisLine={false}
-                    tickFormatter={formatCurrency}
+                    tickFormatter={formatAxis}
                   />
                   <Tooltip content={<CustomTooltip formatter={formatCurrency} />} />
                   <Legend />
@@ -392,7 +396,7 @@ export function OverviewChart({ dateRange }: OverviewChartProps) {
                     fontSize={12}
                     tickLine={false}
                     axisLine={false}
-                    tickFormatter={formatCurrency}
+                    tickFormatter={formatAxis}
                   />
                   <Tooltip content={<CustomTooltip formatter={formatCurrency} />} />
                   <Legend />
@@ -450,7 +454,7 @@ export function OverviewChart({ dateRange }: OverviewChartProps) {
                     <BarChart data={currentRoute.vehicles} margin={{ top: 20, right: 30, left: 20, bottom: 60 }}>
                       <CartesianGrid strokeDasharray="3 3" stroke="#f0f0f0" />
                       <XAxis dataKey="name" stroke="#888888" fontSize={12} tickLine={false} axisLine={false} angle={-45} textAnchor="end" height={60} />
-                      <YAxis stroke="#888888" fontSize={12} tickLine={false} axisLine={false} tickFormatter={formatCurrency} />
+                      <YAxis stroke="#888888" fontSize={12} tickLine={false} axisLine={false} tickFormatter={formatAxis} />
                       <Tooltip content={<CustomTooltip formatter={formatCurrency} />} />
                       <Legend verticalAlign="top" />
                       <Bar dataKey="ticket" stackId="revenue" fill={COLORS.primary} name="Ticket" />
@@ -521,7 +525,7 @@ export function OverviewChart({ dateRange }: OverviewChartProps) {
                     fontSize={12}
                     tickLine={false}
                     axisLine={false}
-                    tickFormatter={formatCurrency}
+                    tickFormatter={formatAxis}
                   />
                   <Tooltip content={<CustomTooltip formatter={formatCurrency} />} />
                   <Legend />
@@ -578,7 +582,7 @@ export function OverviewChart({ dateRange }: OverviewChartProps) {
                     fontSize={12}
                     tickLine={false}
                     axisLine={false}
-                    tickFormatter={formatCurrency}
+                    tickFormatter={formatAxis}
                   />
                   <Tooltip content={<CustomTooltip formatter={formatCurrency} />} />
                   <Legend />

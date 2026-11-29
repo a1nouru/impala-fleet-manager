@@ -215,6 +215,7 @@
     "depositStatus": "Estado do Depósito"
   },
   "filters": {
+    "search": "Pesquisar",
     "filters": "Filtros",
     "from": "De",
     "to": "Para",

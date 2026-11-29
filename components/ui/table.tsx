@@ -1,19 +1,62 @@
+"use client"
+
 import * as React from "react"
 
 import { cn } from "@/lib/utils"
 
+/**
+ * Below sm a table renders as stacked rows: each row's first cell is its title and every
+ * other cell reads "header … value" (see `table[data-stack]` in globals.css). Labels are
+ * copied from the header row so callers write ordinary tables. `stack={false}` keeps the
+ * plain, side-scrolling table.
+ */
 const Table = React.forwardRef<
   HTMLTableElement,
-  React.HTMLAttributes<HTMLTableElement>
->(({ className, ...props }, ref) => (
-  <div className="relative w-full overflow-auto">
-    <table
-      ref={ref}
-      className={cn("w-full caption-bottom text-sm", className)}
-      {...props}
-    />
-  </div>
-))
+  React.HTMLAttributes<HTMLTableElement> & { stack?: boolean }
+>(({ className, stack = true, ...props }, ref) => {
+  const own = React.useRef<HTMLTableElement>(null)
+  React.useImperativeHandle(ref, () => own.current as HTMLTableElement)
+  React.useEffect(() => {
+    const table = own.current
+    if (!stack || !table) return
+    labelCells(table)
+    // Rows arrive after data loads; attribute writes don't retrigger the observer.
+    const observer = new MutationObserver(() => labelCells(table))
+    observer.observe(table, { childList: true, subtree: true, characterData: true })
+    return () => observer.disconnect()
+  }, [stack])
+  return (
+    <div className="relative w-full overflow-auto">
+      <table
+        ref={own}
+        data-stack={stack ? "" : undefined}
+        className={cn("w-full caption-bottom text-sm", className)}
+        {...props}
+      />
+    </div>
+  )
+})
+Table.displayName = "Table"
+
+/** Copies each header's text onto the body/footer cells of its column as data-label. */
+function labelCells(table: HTMLTableElement) {
+  const headRow = table.tHead?.rows[table.tHead.rows.length - 1]
+  const headers: string[] = []
+  for (const th of Array.from(headRow?.cells ?? [])) {
+    for (let i = 0; i < th.colSpan; i++) headers.push(th.textContent?.trim() ?? "")
+  }
+  for (const section of [...Array.from(table.tBodies), table.tFoot]) {
+    for (const row of Array.from(section?.rows ?? [])) {
+      let col = 0
+      for (const cell of Array.from(row.cells)) {
+        const label = headers[col] ?? ""
+        if (cell.getAttribute("data-label") !== label) cell.setAttribute("data-label", label)
+        col += cell.colSpan
+      }
+    }
+  }
+}
+
 Table.displayName = "Table"
 
 const TableHeader = React.forwardRef<
