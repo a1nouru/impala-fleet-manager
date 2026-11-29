@@ -353,8 +353,8 @@ export default function RentalPage() {
       {/* Header */}
       <div className="flex items-center justify-between">
         <div>
-          <h2 className="text-2xl font-semibold">{t("rental.title")}</h2>
-          <p className="text-gray-600">{t("rental.subtitle")}</p>
+          <h2 className="max-sm:sr-only text-2xl font-semibold">{t("rental.title")}</h2>
+          <p className="max-sm:hidden text-gray-600">{t("rental.subtitle")}</p>
         </div>
         <div className="flex flex-wrap gap-2">
           <Button variant="outline" onClick={() => setInvoiceOpen(true)} className="flex items-center gap-2">

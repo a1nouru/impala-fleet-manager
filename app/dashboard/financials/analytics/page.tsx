@@ -98,7 +98,7 @@ export default function AnalyticsPage() {
   return (
     <div className="space-y-6">
       <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-        <h2 className="text-xl sm:text-2xl font-semibold">{t("analytics.title")}</h2>
+        <h2 className="max-sm:sr-only text-xl sm:text-2xl font-semibold">{t("analytics.title")}</h2>
         <DateRangePicker date={dateRange} onDateChange={setDateRange} />
       </div>
 

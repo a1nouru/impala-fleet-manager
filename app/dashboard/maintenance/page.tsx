@@ -1060,7 +1060,7 @@ function MaintenanceContent() {
   return (
     <div className="space-y-6">
       <div className="flex flex-col space-y-4 sm:flex-row sm:items-center sm:justify-between sm:space-y-0">
-        <h1 className="text-xl md:text-2xl font-semibold text-gray-800">Fleet Management</h1>
+        <h1 className="max-sm:sr-only text-xl md:text-2xl font-semibold text-gray-800">Fleet Management</h1>
       </div>
 
       <Tabs defaultValue="maintenance" className="w-full">
@@ -1078,7 +1078,7 @@ function MaintenanceContent() {
 
         <TabsContent value="maintenance" className="space-y-6">
           <div className="flex flex-col space-y-4 sm:flex-row sm:items-center sm:justify-between sm:space-y-0">
-            <h2 className="text-lg md:text-xl font-semibold text-gray-800">{t("title")}</h2>
+            <h2 className="max-sm:sr-only text-lg md:text-xl font-semibold text-gray-800">{t("title")}</h2>
         
         <Dialog open={dialogOpen} onOpenChange={handleDialogOpenChange}>
           <DialogTrigger asChild>

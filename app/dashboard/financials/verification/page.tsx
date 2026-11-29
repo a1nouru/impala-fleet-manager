@@ -275,7 +275,7 @@ export default function BankVerificationPage() {
       {/* Header */}
       <div className="flex items-center justify-between">
         <div>
-          <h1 className="text-2xl font-semibold text-gray-800 flex items-center gap-2">
+          <h1 className="max-sm:sr-only text-2xl font-semibold text-gray-800 flex items-center gap-2">
             <Building2 className="h-6 w-6" />
             {t("bankVerification.title")}
           </h1>

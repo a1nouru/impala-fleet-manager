@@ -468,7 +468,7 @@ export default function LoansPage() {
     <div className="space-y-6">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h2 className="text-2xl font-bold tracking-tight">{t("loans.title", "Loans")}</h2>
+          <h2 className="max-sm:sr-only text-2xl font-bold tracking-tight">{t("loans.title", "Loans")}</h2>
           <p className="text-sm text-muted-foreground">
             {t("loans.subtitle", "Loans the company has issued and who received them.")}
           </p>

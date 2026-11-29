@@ -403,9 +403,9 @@ export default function EmployeesPage() {
   return (
     <div className="space-y-6">
       {/* Header */}
-      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+      <div className="flex items-center justify-between gap-3">
         <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
-          <h1 className="text-xl sm:text-2xl font-semibold text-gray-800 flex items-center gap-2">
+          <h1 className="max-sm:sr-only text-xl sm:text-2xl font-semibold text-gray-800 flex items-center gap-2">
             <Users className="h-6 w-6" />
             Employees
           </h1>
@@ -414,7 +414,7 @@ export default function EmployeesPage() {
         
         <Dialog open={newEmployeeDialogOpen} onOpenChange={setNewEmployeeDialogOpen}>
           <DialogTrigger asChild>
-            <Button className="w-full sm:w-auto bg-black hover:bg-gray-800 text-white">
+            <Button className="shrink-0 bg-black hover:bg-gray-800 text-white">
               <PlusCircle className="h-4 w-4 mr-2" />
               Add Employee
             </Button>

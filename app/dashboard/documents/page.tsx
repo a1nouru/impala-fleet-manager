@@ -325,7 +325,7 @@ export default function DocumentsPage() {
     <div className="space-y-4">
       {/* Header */}
       <div className="flex flex-col space-y-3 sm:flex-row sm:items-center sm:justify-between sm:space-y-0">
-        <h1 className="text-xl md:text-2xl font-semibold text-gray-800">
+        <h1 className="max-sm:sr-only text-xl md:text-2xl font-semibold text-gray-800">
           Company Documents
         </h1>
         <Button

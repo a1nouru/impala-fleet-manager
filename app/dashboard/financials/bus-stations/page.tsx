@@ -228,7 +228,7 @@ export default function BusStationsPage() {
   return (
     <div className="space-y-6">
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <h2 className="text-2xl font-semibold">{t("busStations.title")}</h2>
+        <h2 className="max-sm:sr-only text-2xl font-semibold">{t("busStations.title")}</h2>
         <div className="flex flex-wrap items-center gap-2">
           <DateRangePicker date={dateRange} onDateChange={setDateRange} />
           <Select

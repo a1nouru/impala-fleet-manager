@@ -1052,9 +1052,9 @@ export default function BankDepositsPage() {
   return (
     <div className="space-y-6">
       {/* Header with New Deposit Button and Filters */}
-      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+      <div className="flex items-center justify-between gap-3">
         <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
-          <h1 className="text-xl sm:text-2xl font-semibold text-gray-800 flex items-center gap-2">
+          <h1 className="max-sm:sr-only text-xl sm:text-2xl font-semibold text-gray-800 flex items-center gap-2">
             <Banknote className="h-6 w-6" />
             {t("bankDeposits.title")}
           </h1>
@@ -1073,7 +1073,7 @@ export default function BankDepositsPage() {
         
         <Dialog open={dialogOpen} onOpenChange={setDialogOpen}>
             <DialogTrigger asChild>
-                <Button className="w-full sm:w-auto bg-black hover:bg-gray-800 text-white">
+                <Button className="shrink-0 bg-black hover:bg-gray-800 text-white">
                     <PlusCircle className="h-4 w-4 mr-2" />
                     {t("bankDeposits.logNewDeposit")}
                 </Button>

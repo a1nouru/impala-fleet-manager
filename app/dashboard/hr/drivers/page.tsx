@@ -92,7 +92,7 @@ export default function DriverRecordsPage() {
     <div className="space-y-6">
       <div className="flex flex-wrap items-center gap-3">
         <Trophy className="h-6 w-6" />
-        <h1 className="text-2xl font-semibold">Driver Records</h1>
+        <h1 className="max-sm:sr-only text-2xl font-semibold">Driver Records</h1>
         <Badge variant="outline">{ranked.length} drivers ranked</Badge>
       </div>
 

@@ -637,11 +637,11 @@ export default function AllExpensesPage() {
       {/* Header */}
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
         <div>
-          <h2 className="text-2xl font-semibold flex items-center gap-2">
+          <h2 className="max-sm:sr-only text-2xl font-semibold flex items-center gap-2">
             <Receipt className="h-6 w-6" />
             {t("allExpenses.title")}
           </h2>
-          <p className="text-muted-foreground">{t("allExpenses.subtitle")}</p>
+          <p className="max-sm:hidden text-muted-foreground">{t("allExpenses.subtitle")}</p>
         </div>
         <Button
           onClick={() => { resetNewExpense(); setIsAddDialogOpen(true); }}

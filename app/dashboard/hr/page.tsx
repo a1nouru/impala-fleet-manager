@@ -365,7 +365,7 @@ export default function VehicleDamagesPage() {
       {/* Header */}
       <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
         <div className="flex flex-wrap items-center gap-x-3 gap-y-2 min-w-0">
-          <h1 className="text-xl sm:text-2xl font-semibold text-gray-800 flex items-center gap-2 min-w-0 break-words">
+          <h1 className="max-sm:sr-only text-xl sm:text-2xl font-semibold text-gray-800 flex items-center gap-2 min-w-0 break-words">
             <AlertTriangle className="h-6 w-6 shrink-0" />
             {t("vehicleDamages.title")}
           </h1>
