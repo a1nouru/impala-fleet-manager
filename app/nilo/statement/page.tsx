@@ -7,7 +7,7 @@ import type { StatementDoc } from "@/lib/nilo/statement-doc";
 import { StatementDocument } from "@/components/nilo/statement-document";
 import { useTranslation } from "@/hooks/useTranslation";
 
-// ?id=<issued statement> shows the frozen statement; ?running shows this month so far.
+// ?id=<issued statement> shows that frozen statement; ?m=2026-11 shows that month's.
 function StatementView() {
   const { t } = useTranslation("nilo");
   const params = useSearchParams();
@@ -18,7 +18,7 @@ function StatementView() {
     const id = params.get("id");
     (id
       ? nilo<{ lines: StatementDoc }>(`statement?id=${encodeURIComponent(id)}`).then((r) => r.lines)
-      : nilo<StatementDoc>("running")
+      : nilo<StatementDoc>(`month?${params}`)
     ).then(setDoc, (e) => setError(String(e.message)));
   }, [params]);
 

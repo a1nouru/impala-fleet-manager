@@ -1,12 +1,36 @@
-// The statement Nilo sends each company: account summary, then every vehicle, every job on it
-// and every part on each job. It runs continuously: each statement covers everything since the
-// previous one up to the moment it is produced. Pure: the API gathers inputs, the UI renders it.
-import type { Company, Range, Statement, StatementLine } from "./ledger";
+// The statement Nilo sends each company, like a bank statement: one per calendar month, an
+// account summary, then a dated list of what was taken (item, count, unit price).
+// Pure: the API gathers inputs, the UI renders it.
+import type { Company, Range, Statement } from "./ledger";
 
-// Same rule as the ledger uses for lines; kept local so this module stays type-only on ledger.
-const inRange = (range: Range, at: string) => (range.from === null || at >= range.from) && at < range.to;
+// Angola is UTC+1 all year, so months and days are cut one hour ahead of UTC.
+const LUANDA_OFFSET_MS = 3_600_000;
+export const luandaDay = (iso: string) => new Date(Date.parse(iso) + LUANDA_OFFSET_MS).toISOString().slice(0, 10);
 
-export type Job = { date: string; description: string };
+// First and last day a [from, to) range covers. `to` is exclusive, so the last day is the one before it.
+export const coveredDays = (from: string | null, to: string) => ({
+  first: from && luandaDay(from),
+  last: luandaDay(new Date(Date.parse(to) - 1).toISOString()),
+});
+
+const MONTH = /^\d{4}-(0[1-9]|1[0-2])$/;
+
+// "2026-11" → [1 Nov 00:00, 1 Dec 00:00) Luanda time. Null when it is not a month.
+export function monthRange(month: string): { from: string; to: string } | null {
+  if (!MONTH.test(month)) return null;
+  const [y, m] = month.split("-").map(Number);
+  const at = (monthIndex: number) => new Date(Date.UTC(y, monthIndex, 1) - LUANDA_OFFSET_MS).toISOString();
+  return { from: at(m - 1), to: at(m) };
+}
+
+// The last month that has fully ended: the one a statement is normally for.
+export const previousMonth = (now: string) => {
+  const [y, m] = luandaDay(now).split("-").map(Number);
+  return new Date(Date.UTC(y, m - 2, 1)).toISOString().slice(0, 7);
+};
+
+const inRange = (range: Range, at: string) =>
+  (range.from === null || Date.parse(at) >= Date.parse(range.from)) && Date.parse(at) < Date.parse(range.to);
 
 // An earlier issued statement of the same company.
 export type PriorStatement = {
@@ -17,39 +41,15 @@ export type PriorStatement = {
   paidAt: string | null;
 };
 
-// One part on one job: every unit of the same item at the same price, with their label codes.
-export type DocLine = { itemName: string; codes: string[]; quantity: number; unitPrice: number; amount: number };
-
-export type JobSection = { recordId: string | null; date: string; description: string; lines: DocLine[]; subtotal: number };
-
-function groupLines(lines: StatementLine[]): DocLine[] {
-  const out = new Map<string, DocLine>();
-  for (const l of lines) {
-    const key = [l.itemName, l.unitPrice, Math.sign(l.quantity)].join("|");
-    const g = out.get(key) ?? { itemName: l.itemName, codes: [], quantity: 0, unitPrice: l.unitPrice, amount: 0 };
-    if (!g.codes.includes(l.code)) g.codes.push(l.code);
-    g.quantity += l.quantity;
-    g.amount = cents(g.amount + l.amount);
-    out.set(key, g);
-  }
-  return [...out.values()].map((g) => ({ ...g, codes: g.codes.sort() }));
-}
-
-export type VehicleSection = {
-  plate: string;
-  jobs: JobSection[];
-  units: number;
-  charges: number;
-  credits: number;
-  subtotal: number;
-};
+// Everything of one item taken on one day at one price. Negative quantity = returned (credit).
+export type DocLine = { date: string; itemName: string; quantity: number; unitPrice: number; amount: number };
 
 export type StatementDoc = {
   company: Company;
-  // Covered range [from, to). from = null on a company's first statement: everything before.
+  // Covered range [from, to).
   from: string | null;
   to: string;
-  // null while provisional (the running statement, not yet issued).
+  // null while provisional (not yet issued).
   statementNo: string | null;
   provisional: boolean;
   issuedAt: string | null;
@@ -62,17 +62,15 @@ export type StatementDoc = {
     credits: number;
     amountDue: number;
   };
-  vehicles: VehicleSection[];
-  parts: { itemName: string; quantity: number; amount: number }[];
-  counts: { vehicles: number; jobs: number; units: number };
+  lines: DocLine[];
 };
 
 const cents = (n: number) => Math.round(n * 100) / 100;
 const sum = (xs: number[]) => cents(xs.reduce((a, b) => a + b, 0));
 
-// NILO-RE-20261110-1: company, statement date, and the how-many-th statement of that day.
-export const statementNo = (company: Company, at: string, nthThatDay: number) =>
-  `NILO-${company === "royal" ? "RE" : "IM"}-${at.slice(0, 10).replaceAll("-", "")}-${nthThatDay}`;
+// NILO-RE-202611: company and the month covered.
+export const statementNo = (company: Company, month: string) =>
+  `NILO-${company === "royal" ? "RE" : "IM"}-${month.replace("-", "")}`;
 
 // Payment is due 15 days after the statement date.
 export const PAYMENT_DAYS = 15;
@@ -81,52 +79,28 @@ export const dueDate = (at: string) =>
 
 export function buildStatementDoc(
   st: Statement,
-  jobs: Map<string, Job>,
   prior: PriorStatement[],
   issue: { issuedAt: string; statementNo: string } | null,
 ): StatementDoc {
-  const byVehicle = new Map<string, Map<string, StatementLine[]>>();
+  const grouped = new Map<string, DocLine>();
   for (const l of st.lines) {
-    const v = byVehicle.get(l.vehiclePlate) ?? new Map<string, StatementLine[]>();
-    const key = l.recordId ?? "";
-    v.set(key, [...(v.get(key) ?? []), l]);
-    byVehicle.set(l.vehiclePlate, v);
+    const date = luandaDay(l.at);
+    const key = [date, l.itemName, l.unitPrice, Math.sign(l.quantity)].join("|");
+    const g = grouped.get(key) ?? { date, itemName: l.itemName, quantity: 0, unitPrice: l.unitPrice, amount: 0 };
+    g.quantity += l.quantity;
+    g.amount = cents(g.amount + l.amount);
+    grouped.set(key, g);
   }
+  const lines = [...grouped.values()].sort(
+    (a, b) => a.date.localeCompare(b.date) || a.itemName.localeCompare(b.itemName),
+  );
 
-  const vehicles: VehicleSection[] = [...byVehicle].map(([plate, byJob]) => {
-    const sections = [...byJob]
-      .map(([recordId, lines]): JobSection => {
-        const job = recordId ? jobs.get(recordId) : undefined;
-        return {
-          recordId: recordId || null,
-          date: job?.date ?? lines[0].at.slice(0, 10),
-          description: job?.description ?? "",
-          lines: groupLines(lines),
-          subtotal: sum(lines.map((l) => l.amount)),
-        };
-      })
-      .sort((a, b) => a.date.localeCompare(b.date));
-    const lines = sections.flatMap((j) => j.lines);
-    return {
-      plate,
-      jobs: sections,
-      units: lines.reduce((n, l) => n + l.quantity, 0),
-      charges: sum(lines.filter((l) => l.amount > 0).map((l) => l.amount)),
-      credits: sum(lines.filter((l) => l.amount < 0).map((l) => -l.amount)),
-      subtotal: sum(lines.map((l) => l.amount)),
-    };
-  });
-  vehicles.sort((a, b) => b.subtotal - a.subtotal);
-
-  const parts = new Map<string, { quantity: number; amount: number }>();
-  for (const l of st.lines) {
-    const p = parts.get(l.itemName) ?? { quantity: 0, amount: 0 };
-    parts.set(l.itemName, { quantity: p.quantity + l.quantity, amount: cents(p.amount + l.amount) });
-  }
-
-  const unpaid = prior.filter((p) => p.status === "issued");
-  const charges = sum(st.lines.filter((l) => l.amount > 0).map((l) => l.amount));
-  const credits = sum(st.lines.filter((l) => l.amount < 0).map((l) => -l.amount));
+  // Only statements for earlier periods carry forward as a balance.
+  const unpaid = prior.filter(
+    (p) => p.status === "issued" && st.from !== null && Date.parse(p.to) <= Date.parse(st.from),
+  );
+  const charges = sum(lines.filter((l) => l.amount > 0).map((l) => l.amount));
+  const credits = sum(lines.filter((l) => l.amount < 0).map((l) => -l.amount));
   const previousBalance = sum(unpaid.map((p) => p.total));
 
   return {
@@ -147,12 +121,6 @@ export function buildStatementDoc(
       credits,
       amountDue: cents(previousBalance + charges - credits),
     },
-    vehicles,
-    parts: [...parts].map(([itemName, p]) => ({ itemName, ...p })).sort((a, b) => b.amount - a.amount),
-    counts: {
-      vehicles: vehicles.length,
-      jobs: vehicles.reduce((n, v) => n + v.jobs.length, 0),
-      units: st.lines.reduce((n, l) => n + l.quantity, 0),
-    },
+    lines,
   };
 }

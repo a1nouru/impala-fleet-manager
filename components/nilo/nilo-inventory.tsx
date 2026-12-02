@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import { FileDown, Loader2, Printer, QrCode, ScanLine, ShieldCheck, Upload } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -9,7 +9,7 @@ import { Input } from "@/components/ui/input";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { useTranslation } from "@/hooks/useTranslation";
-import type { StatementDoc } from "@/lib/nilo/statement-doc";
+import { coveredDays, previousMonth, type StatementDoc } from "@/lib/nilo/statement-doc";
 import { StatementDocument } from "@/components/nilo/statement-document";
 import { fileUrl, kz, nilo, type Invoice, type InvoiceLine as Line, type NiloMe, type StockRow } from "@/lib/nilo/client";
 import NewPurchaseDialog from "./new-purchase-dialog";
@@ -490,8 +490,8 @@ function StatementsTab({ me }: { me: NiloMe | null }) {
   const { t } = useTranslation("nilo");
   const [rows, setRows] = useState<Statement[] | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
-  // Bumped after issuing, so the running statement reloads (it then starts from the new one).
-  const [issuedCount, setIssuedCount] = useState(0);
+  const lastFullMonth = previousMonth(new Date().toISOString());
+  const [month, setMonth] = useState(lastFullMonth);
 
   const load = useCallback(() => nilo<Statement[]>("statements").then(setRows, fail), []);
   useEffect(() => {
@@ -523,25 +523,7 @@ function StatementsTab({ me }: { me: NiloMe | null }) {
   return (
     <Card>
       <CardContent className="space-y-4 px-4 sm:px-6">
-        {me?.isApprover && (
-          <div className="grid gap-2 sm:flex sm:items-center sm:justify-between">
-            <p className="text-sm text-muted-foreground">{t("statements.issueHint")}</p>
-            <Button
-              className={tap}
-              disabled={busy === "issue"}
-              onClick={() =>
-                run("issue", async () => {
-                  await nilo("statement", { json: {} });
-                  setIssuedCount((n) => n + 1);
-                })
-              }
-            >
-              {busy === "issue" && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
-              {t("statements.issueNow")}
-            </Button>
-          </div>
-        )}
-        <RunningStatement key={issuedCount} />
+        <h3 className="text-sm font-semibold">{t("statements.issuedList")}</h3>
         {rows.length === 0 && <p className="text-sm text-muted-foreground">{t("statements.empty")}</p>}
         <Table stack={false} className={stack.table}>
           <TableBody className={stack.table}>
@@ -549,8 +531,9 @@ function StatementsTab({ me }: { me: NiloMe | null }) {
               <TableRow key={s.id} className={stack.row}>
                 <TableCell className={`font-mono ${stack.title}`}>{s.statement_no}</TableCell>
                 <TableCell data-label={t("statements.period")} className={stack.cell}>
-                  {s.period_start ? new Date(s.period_start).toLocaleDateString("pt-AO") : "…"} –{" "}
-                  {new Date(s.period_end).toLocaleDateString("pt-AO")}
+                  {Object.values(coveredDays(s.period_start, s.period_end))
+                    .map((d) => (d ? d.split("-").reverse().join("/") : "…"))
+                    .join(" – ")}
                 </TableCell>
                 <TableCell data-label={t("statements.amount")} className={`text-right tabular-nums ${stack.cell}`}>
                   {kz(s.total)}
@@ -585,28 +568,58 @@ function StatementsTab({ me }: { me: NiloMe | null }) {
             ))}
           </TableBody>
         </Table>
+        <div className="grid gap-2 border-t pt-4 sm:flex sm:items-center sm:justify-between">
+          <p className="text-sm text-muted-foreground">{t("statements.issueHint")}</p>
+          <label className="flex items-center gap-2 text-sm">
+            {t("statements.month")}
+            <input
+              type="month"
+              className={`rounded-md border bg-background px-3 ${tap}`}
+              value={month}
+              onChange={(e) => e.target.value && setMonth(e.target.value)}
+            />
+          </label>
+        </div>
+        {/* Keyed on the issued count too, so a month just issued reloads as its frozen statement. */}
+        <MonthStatement
+          key={`${month}:${rows.length}`}
+          month={month}
+          issue={
+            me?.isApprover && month <= lastFullMonth ? (
+              <Button
+                className={tap}
+                disabled={busy === "issue"}
+                onClick={() => run("issue", () => nilo("statement", { json: { month } }))}
+              >
+                {busy === "issue" && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
+                {t("statements.issueNow")}
+              </Button>
+            ) : null
+          }
+        />
       </CardContent>
     </Card>
   );
 }
 
-// This month so far: the live statement for this app's company, before anything is issued.
-function RunningStatement() {
+// One month's statement: frozen once issued, live until then. `issue` shows only while it is not.
+function MonthStatement({ month, issue }: { month: string; issue: ReactNode }) {
   const { t } = useTranslation("nilo");
   const [doc, setDoc] = useState<StatementDoc | null>(null);
 
   useEffect(() => {
-    nilo<StatementDoc>("running").then(setDoc, fail);
-  }, []);
+    nilo<StatementDoc>(`month?m=${month}`).then(setDoc, fail);
+  }, [month]);
 
   if (!doc) return <Loading />;
 
   return (
     <div className="space-y-3 rounded-md border p-3 sm:p-6">
-      <div className="flex justify-end print:hidden">
-        <a className={link} href="/nilo/statement?running" target="_blank" rel="noreferrer">
+      <div className="flex flex-wrap items-center justify-end gap-4 print:hidden">
+        <a className={link} href={`/nilo/statement?m=${month}`} target="_blank" rel="noreferrer">
           {t("doc.print")}
         </a>
+        {doc.provisional && issue}
       </div>
       <StatementDocument doc={doc} />
     </div>

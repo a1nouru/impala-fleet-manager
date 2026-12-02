@@ -20,8 +20,9 @@ import {
 } from "@/lib/nilo/ledger";
 import {
   buildStatementDoc,
+  monthRange,
+  previousMonth,
   statementNo,
-  type Job,
   type PriorStatement,
   type StatementDoc,
 } from "@/lib/nilo/statement-doc";
@@ -112,7 +113,7 @@ async function pageAll<T>(
   }
 }
 
-// The company's statement for a month, computed from the movement log.
+// The company's statement for a range, computed from the movement log.
 async function statementFor(s: NiloSession, range: Range) {
   type Row = {
     unit_id: string;
@@ -171,8 +172,6 @@ async function statementFor(s: NiloSession, range: Range) {
   return buildStatement(s.company, range, [...units.values()], movements);
 }
 
-// The full statement document: the month's lines plus each job's date and description (from
-// this app's own maintenance records) and the company's earlier statements for the balance.
 // The company's earlier statements, newest first.
 async function priorStatements(s: NiloSession): Promise<PriorStatement[]> {
   const rows = must(
@@ -197,36 +196,23 @@ async function priorStatements(s: NiloSession): Promise<PriorStatement[]> {
   }));
 }
 
-// The statement document from the end of the previous statement up to `to`: every line plus
-// each job's date and description (from this app's own maintenance records) and the balance.
+// A calendar month ("2026-11") as a statement range, or 400.
+function rangeOf(month: string) {
+  const range = monthRange(month);
+  if (!range) throw new HttpError(400, "Pick a month");
+  return range;
+}
+
 async function statementDocFor(
   s: NiloSession,
-  to: string,
+  month: string,
   issue: { issuedAt: string; statementNo: string } | null,
 ): Promise<StatementDoc> {
-  const prior = await priorStatements(s);
-  const st = await statementFor(s, { from: prior[0]?.to ?? null, to });
-  const ids = [
-    ...new Set(
-      st.lines.map((l) => l.recordId).filter((id): id is string => !!id),
-    ),
-  ];
-  const app = await createSessionClient();
-  const jobs = new Map<string, Job>();
-  for (let i = 0; i < ids.length; i += 200) {
-    const rows = must(
-      await app
-        .from("maintenance_records")
-        .select("id, date, description")
-        .in("id", ids.slice(i, i + 200)),
-    ) as { id: string; date: string; description: string | null }[];
-    for (const r of rows)
-      jobs.set(r.id, {
-        date: String(r.date).slice(0, 10),
-        description: r.description ?? "",
-      });
-  }
-  return buildStatementDoc(st, jobs, prior, issue);
+  const [st, prior] = await Promise.all([
+    statementFor(s, rangeOf(month)),
+    priorStatements(s),
+  ]);
+  return buildStatementDoc(st, prior, issue);
 }
 
 const READS: Record<string, Handler> = {
@@ -281,9 +267,22 @@ const READS: Record<string, Handler> = {
     );
   },
 
-  // This month so far, for whichever company this app is. Not stored; recomputed each time.
-  // Everything not yet on a statement, up to now. Not stored; recomputed each time.
-  running: async (s) => statementDocFor(s, new Date().toISOString(), null),
+  // One month's statement (?m=2026-11, default: the last full month): the frozen one once
+  // issued, otherwise computed live from the movement log.
+  month: async (s, req) => {
+    const month =
+      req.nextUrl.searchParams.get("m") ??
+      previousMonth(new Date().toISOString());
+    const issued = must(
+      await s.db
+        .from("nilo_statements")
+        .select("lines")
+        .eq("company", s.company)
+        .eq("period_start", rangeOf(month).from)
+        .maybeSingle(),
+    ) as { lines: StatementDoc } | null;
+    return issued?.lines ?? statementDocFor(s, month, null);
+  },
 
   statements: async (s) =>
     must(
@@ -610,25 +609,34 @@ const WRITES: Record<string, Handler> = {
     return { ok: true };
   },
 
-  // Freezes the running statement at this moment. The next one starts exactly here.
-  statement: async (s) => {
+  // Freezes a finished month's statement.
+  statement: async (s, req) => {
     approverOnly(s);
+    const { month } = (await req.json()) as { month: string };
+    const range = rangeOf(month);
     const issuedAt = new Date().toISOString();
-    // Earlier statements today, for the number's day counter.
-    const { count } = await s.db
-      .from("nilo_statements")
-      .select("id", { count: "exact", head: true })
-      .eq("company", s.company)
-      .gte("period_end", `${issuedAt.slice(0, 10)}T00:00:00Z`);
-    const doc = await statementDocFor(s, issuedAt, {
-      issuedAt,
-      statementNo: statementNo(s.company, issuedAt, (count ?? 0) + 1),
-    });
-    if (doc.vehicles.length === 0)
+    if (issuedAt < range.to)
+      throw new HttpError(400, "That month has not ended yet");
+    // No part is billed twice: refuse a month any existing statement already reaches into.
+    const overlapping = must(
+      await s.db
+        .from("nilo_statements")
+        .select("statement_no")
+        .eq("company", s.company)
+        .gt("period_end", range.from)
+        .or(`period_start.is.null,period_start.lt.${range.to}`),
+    ) as { statement_no: string }[];
+    if (overlapping.length > 0)
       throw new HttpError(
-        400,
-        "Nothing has been used since the last statement",
+        409,
+        `Already covered by statement ${overlapping[0].statement_no}`,
       );
+    const doc = await statementDocFor(s, month, {
+      issuedAt,
+      statementNo: statementNo(s.company, month),
+    });
+    if (doc.lines.length === 0)
+      throw new HttpError(400, "Nothing was used in that month");
     return must(
       await s.db
         .from("nilo_statements")
