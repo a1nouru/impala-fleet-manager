@@ -137,6 +137,9 @@
     "date": "Data",
     "item": "Artigo",
     "qty": "Qtd",
-    "unitPrice": "Preço unitário"
+    "unitPrice": "Preço unitário",
+    "mistake": "Adicionado por engano?",
+    "remove": "Remover",
+    "removeConfirm": "Remover {{item}} da manutenção da viatura {{plate}}? Volta ao stock da Nilo e sai deste extrato."
   }
 }

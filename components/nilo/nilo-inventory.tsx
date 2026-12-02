@@ -607,9 +607,15 @@ function MonthStatement({ month, issue }: { month: string; issue: ReactNode }) {
   const { t } = useTranslation("nilo");
   const [doc, setDoc] = useState<StatementDoc | null>(null);
 
+  const load = useCallback(() => nilo<StatementDoc>(`month?m=${month}`).then(setDoc, fail), [month]);
   useEffect(() => {
-    nilo<StatementDoc>(`month?m=${month}`).then(setDoc, fail);
-  }, [month]);
+    load();
+  }, [load]);
+
+  const remove = (itemName: string, job: { recordId: string; plate: string }) => {
+    if (!window.confirm(t("doc.removeConfirm", { item: itemName, plate: job.plate }))) return;
+    nilo("remove-part", { json: { recordId: job.recordId, itemName } }).then(load, fail);
+  };
 
   if (!doc) return <Loading />;
 
@@ -621,7 +627,7 @@ function MonthStatement({ month, issue }: { month: string; issue: ReactNode }) {
         </a>
         {doc.provisional && issue}
       </div>
-      <StatementDocument doc={doc} />
+      <StatementDocument doc={doc} onRemove={remove} />
     </div>
   );
 }

@@ -36,16 +36,35 @@ test("the statement month is the last one that fully ended, in Luanda time", () 
 test("the same part on the same day at the same price is one dated line, whatever the vehicle", () => {
   const doc = buildStatementDoc(st, [], null);
   assert.deepEqual(doc.lines, [
-    { date: "2026-11-03", itemName: "Óleo 15W40", quantity: 4, unitPrice: 2500, amount: 10000 },
-    { date: "2026-11-03", itemName: "Pneu Roadking", quantity: 2, unitPrice: 200000, amount: 400000 },
-    { date: "2026-11-05", itemName: "Óleo 15W40", quantity: 2, unitPrice: 2500, amount: 5000 },
-    { date: "2026-11-06", itemName: "Óleo 15W40", quantity: -1, unitPrice: 2500, amount: -2500 },
+    { date: "2026-11-03", itemName: "Óleo 15W40", quantity: 4, unitPrice: 2500, amount: 10000, jobs: [{ recordId: "job-a", plate: "LDA-1", quantity: 4 }] },
+    {
+      date: "2026-11-03", itemName: "Pneu Roadking", quantity: 2, unitPrice: 200000, amount: 400000,
+      jobs: [{ recordId: "job-a", plate: "LDA-1", quantity: 1 }, { recordId: "job-d", plate: "LDA-2", quantity: 1 }],
+    },
+    { date: "2026-11-05", itemName: "Óleo 15W40", quantity: 1, unitPrice: 2500, amount: 2500, jobs: [{ recordId: "job-c", plate: "LDA-2", quantity: 1 }] },
   ]);
 });
 
-test("returned parts are credits, shown separately from charges", () => {
+test("a part returned before its month is issued just comes off the list", () => {
   const doc = buildStatementDoc(st, [], null);
-  assert.deepEqual([doc.account.charges, doc.account.credits, doc.account.amountDue], [415000, 2500, 412500]);
+  assert.deepEqual([doc.account.charges, doc.account.credits, doc.account.amountDue], [412500, 0, 412500]);
+});
+
+test("a part returned after its month was issued is a credit on the next statement", () => {
+  const novIssued = { ...NOV, issuedAt: "2026-12-01T08:00:00Z" };
+  const late = [...log, mv("t", "receive", 1, "LDA-1", "job-a", "2026-12-03T10:00:00+00:00")];
+  const build = (month: string) =>
+    buildStatementDoc(buildStatement("royal", monthRange(month)!, [tyre, tyre2, oil], late, [novIssued]), [], null);
+  assert.equal(build("2026-11").account.amountDue, 412500);
+  assert.deepEqual(
+    build("2026-12").lines.map((l) => [l.date, l.itemName, l.quantity, l.amount]),
+    [["2026-12-03", "Pneu Roadking", -1, -200000]],
+  );
+  // Returned before the issue instead: gone from November, nothing in December.
+  const early = { ...NOV, issuedAt: "2026-12-04T08:00:00Z" };
+  const doc = (month: string) =>
+    buildStatementDoc(buildStatement("royal", monthRange(month)!, [tyre, tyre2, oil], late, [early]), [], null);
+  assert.deepEqual([doc("2026-11").account.amountDue, doc("2026-12").lines.length], [212500, 0]);
 });
 
 test("a statement not issued yet is provisional, unnumbered, and due 15 days after the month ends", () => {
@@ -55,10 +74,10 @@ test("a statement not issued yet is provisional, unnumbered, and due 15 days aft
 
 test("only unpaid statements of earlier periods carry into the amount due; payments made in the month are listed", () => {
   const doc = buildStatementDoc(st, [
-    { statementNo: "NILO-RE-202609", to: "2026-09-30T23:00:00Z", total: 100000, status: "paid", paidAt: "2026-11-02T10:00:00Z" },
-    { statementNo: "NILO-RE-202608", to: "2026-08-31T23:00:00Z", total: 50000, status: "paid", paidAt: "2026-10-25T10:00:00Z" },
-    { statementNo: "NILO-RE-202610", to: "2026-10-31T23:00:00+00:00", total: 300000, status: "issued", paidAt: null },
-    { statementNo: "NILO-RE-202612", to: "2026-12-31T23:00:00Z", total: 999, status: "issued", paidAt: null },
+    { statementNo: "NILO-RE-202609", from: null, issuedAt: "2026-01-01T00:00:00Z", to: "2026-09-30T23:00:00Z", total: 100000, status: "paid", paidAt: "2026-11-02T10:00:00Z" },
+    { statementNo: "NILO-RE-202608", from: null, issuedAt: "2026-01-01T00:00:00Z", to: "2026-08-31T23:00:00Z", total: 50000, status: "paid", paidAt: "2026-10-25T10:00:00Z" },
+    { statementNo: "NILO-RE-202610", from: null, issuedAt: "2026-01-01T00:00:00Z", to: "2026-10-31T23:00:00+00:00", total: 300000, status: "issued", paidAt: null },
+    { statementNo: "NILO-RE-202612", from: null, issuedAt: "2026-01-01T00:00:00Z", to: "2026-12-31T23:00:00Z", total: 999, status: "issued", paidAt: null },
   ], { issuedAt: "2026-12-02T09:00:00Z", statementNo: "NILO-RE-202611" });
   assert.equal(doc.account.previousBalance, 300000);
   assert.equal(doc.account.amountDue, 712500);

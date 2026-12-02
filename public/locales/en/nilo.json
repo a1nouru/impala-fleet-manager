@@ -137,6 +137,9 @@
     "date": "Date",
     "item": "Item",
     "qty": "Qty",
-    "unitPrice": "Unit price"
+    "unitPrice": "Unit price",
+    "mistake": "Added by mistake?",
+    "remove": "Remove",
+    "removeConfirm": "Remove {{item}} from the job on {{plate}}? It goes back into Nilo stock and comes off this statement."
   }
 }

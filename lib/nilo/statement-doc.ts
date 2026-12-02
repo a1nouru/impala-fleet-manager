@@ -1,7 +1,12 @@
 // The statement Nilo sends each company, like a bank statement: one per calendar month, an
 // account summary, then a dated list of what was taken (item, count, unit price).
 // Pure: the API gathers inputs, the UI renders it.
-import type { Company, Range, Statement } from "./ledger";
+import type { Company, Issued, Range, Statement } from "./ledger";
+
+// Same rule as the ledger's; kept local so this module stays type-only on ledger (the tests
+// run it under Node directly, which cannot resolve an extensionless runtime import).
+const inRange = (range: Range, at: string) =>
+  (range.from === null || Date.parse(at) >= Date.parse(range.from)) && Date.parse(at) < Date.parse(range.to);
 
 // Angola is UTC+1 all year, so months and days are cut one hour ahead of UTC.
 const LUANDA_OFFSET_MS = 3_600_000;
@@ -29,20 +34,24 @@ export const previousMonth = (now: string) => {
   return new Date(Date.UTC(y, m - 2, 1)).toISOString().slice(0, 7);
 };
 
-const inRange = (range: Range, at: string) =>
-  (range.from === null || Date.parse(at) >= Date.parse(range.from)) && Date.parse(at) < Date.parse(range.to);
-
 // An earlier issued statement of the same company.
-export type PriorStatement = {
+export type PriorStatement = Issued & {
   statementNo: string;
-  to: string;
   total: number;
   status: "issued" | "paid";
   paidAt: string | null;
 };
 
 // Everything of one item taken on one day at one price. Negative quantity = returned (credit).
-export type DocLine = { date: string; itemName: string; quantity: number; unitPrice: number; amount: number };
+// `jobs` says which maintenance jobs it went into, so one entered by mistake can be removed.
+export type DocLine = {
+  date: string;
+  itemName: string;
+  quantity: number;
+  unitPrice: number;
+  amount: number;
+  jobs: { recordId: string | null; plate: string; quantity: number }[];
+};
 
 export type StatementDoc = {
   company: Company;
@@ -86,7 +95,10 @@ export function buildStatementDoc(
   for (const l of st.lines) {
     const date = luandaDay(l.at);
     const key = [date, l.itemName, l.unitPrice, Math.sign(l.quantity)].join("|");
-    const g = grouped.get(key) ?? { date, itemName: l.itemName, quantity: 0, unitPrice: l.unitPrice, amount: 0 };
+    const g = grouped.get(key) ?? { date, itemName: l.itemName, quantity: 0, unitPrice: l.unitPrice, amount: 0, jobs: [] };
+    const job = g.jobs.find((j) => j.recordId === l.recordId && j.plate === l.vehiclePlate);
+    if (job) job.quantity += l.quantity;
+    else g.jobs.push({ recordId: l.recordId, plate: l.vehiclePlate, quantity: l.quantity });
     g.quantity += l.quantity;
     g.amount = cents(g.amount + l.amount);
     grouped.set(key, g);

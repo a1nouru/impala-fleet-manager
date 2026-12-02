@@ -71,7 +71,12 @@ export type StatementLine = {
 // first one) up to the moment it is produced. ISO timestamps.
 export type Range = { from: string | null; to: string };
 
-export const inRange = (range: Range, at: string) => (range.from === null || at >= range.from) && at < range.to;
+// Parsed, not compared as text: the database and the app write the same instant differently.
+export const inRange = (range: Range, at: string) =>
+  (range.from === null || Date.parse(at) >= Date.parse(range.from)) && Date.parse(at) < Date.parse(range.to);
+
+// A statement already issued for some range.
+export type Issued = Range & { issuedAt: string };
 
 export type Statement = {
   company: Company;
@@ -84,17 +89,51 @@ export type Statement = {
 
 // Bulk is billed per measure: container price / container size.
 // Movements with a company are that company's consumption or returns; plain receives have none.
-export function buildStatement(company: Company, range: Range, units: Unit[], movements: Movement[]): Statement {
+// `movements` must be the company's whole log, not just the range: a part returned later
+// (its job edited or deleted) comes off the charge it undoes, so a mistake never shows on a
+// statement issued afterwards. Only when that charge is already on an issued statement does
+// the return become a credit, dated when it happened, for the next one.
+export function buildStatement(
+  company: Company,
+  range: Range,
+  units: Unit[],
+  movements: Movement[],
+  issued: Issued[] = [],
+): Statement {
   const unitById = new Map(units.map((u) => [u.id, u]));
-  // A company's receive is a part returned from one of its edited or deleted jobs: a credit.
-  const lines = movements
-    .filter((m) => (m.type === "consume" || m.type === "receive") && m.company === company && inRange(range, m.at))
-    .sort((a, b) => a.at.localeCompare(b.at))
-    .map((m): StatementLine => {
+  const billedBy = (at: string, when: string) =>
+    issued.some((s) => inRange(s, at) && Date.parse(s.issuedAt) <= Date.parse(when));
+
+  type Entry = { m: Movement; quantity: number };
+  const entries: Entry[] = [];
+  const chargesOf = new Map<string, Entry[]>();
+  const mine = movements
+    .filter((m) => (m.type === "consume" || m.type === "receive") && m.company === company)
+    .sort((a, b) => Date.parse(a.at) - Date.parse(b.at));
+  for (const m of mine) {
+    const key = `${m.recordId ?? ""}|${m.unitId}`;
+    if (m.type === "consume") {
+      const charge = { m, quantity: m.quantity };
+      entries.push(charge);
+      chargesOf.set(key, [...(chargesOf.get(key) ?? []), charge]);
+      continue;
+    }
+    let left = m.quantity;
+    for (const charge of [...(chargesOf.get(key) ?? [])].reverse()) {
+      if (charge.quantity <= 0 || billedBy(charge.m.at, m.at)) continue;
+      const undone = Math.min(left, charge.quantity);
+      charge.quantity -= undone;
+      left -= undone;
+    }
+    if (left > 0) entries.push({ m, quantity: -left });
+  }
+
+  const lines = entries
+    .filter((e) => e.quantity !== 0 && inRange(range, e.m.at))
+    .map(({ m, quantity }): StatementLine => {
       const u = unitById.get(m.unitId);
       if (!u) throw new Error(`movement references unknown unit ${m.unitId}`);
       const unitPrice = u.containerSize === null ? u.unitCost : u.unitCost / u.containerSize;
-      const quantity = m.type === "consume" ? m.quantity : -m.quantity;
       return {
         at: m.at,
         code: u.code,

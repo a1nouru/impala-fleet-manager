@@ -66,15 +66,18 @@ test("each company's statement bills only its own consumption in that month", ()
   assert.equal(buildStatement("impala", NOV, units, log).total, 208284.7);
 });
 
-test("a part returned from an edited job is credited on that company's statement", () => {
+test("a part returned from an edited job comes off its charge; once that is issued it is a credit", () => {
   const log = [
     mv("o1", "receive", 20),
     mv("o1", "consume", 6, "royal", "2026-11-03"),
     mv("o1", "receive", 2, "royal", "2026-11-04"),
   ];
   const st = buildStatement("royal", NOV, [oil], log);
-  assert.deepEqual(st.lines.map((l) => l.amount), [15000, -5000]);
-  assert.equal(st.total, 10000);
+  assert.deepEqual(st.lines.map((l) => l.amount), [10000]);
+  const issuedBetween = [{ from: null, to: "2026-11-03T18:00:00Z", issuedAt: "2026-11-03T18:00:00Z" }];
+  const after = buildStatement("royal", NOV, [oil], log, issuedBetween);
+  assert.deepEqual(after.lines.map((l) => l.amount), [15000, -5000]);
+  assert.equal(after.total, 10000);
   assert.equal(availableByItem([oil], log).get(oil.itemName), 16);
 });
 

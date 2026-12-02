@@ -20,7 +20,15 @@ const label = "font-mono text-[10px] uppercase tracking-[0.16em] text-gray-500";
 
 // A month's statement, bank-statement style. Same component on screen and on paper: real
 // text, rows never split across printed pages.
-export function StatementDocument({ doc }: { doc: StatementDoc }) {
+// `onRemove` (screen only, statements not issued yet) offers taking a part off the job it was
+// wrongly entered on.
+export function StatementDocument({
+  doc,
+  onRemove,
+}: {
+  doc: StatementDoc;
+  onRemove?: (itemName: string, job: { recordId: string; plate: string }) => void;
+}) {
   const { t } = useTranslation("nilo");
   const a = doc.account;
   const { first, last } = coveredDays(doc.from, doc.to);
@@ -93,6 +101,30 @@ export function StatementDocument({ doc }: { doc: StatementDoc }) {
                   {l.itemName}
                   {l.quantity < 0 && ` (${t("doc.returned")})`}
                   <span className="block text-[11px] text-gray-500 sm:hidden print:hidden">× {kz(l.unitPrice)}</span>
+                  {onRemove && doc.provisional && l.quantity > 0 && (
+                    <details className="text-xs text-gray-500 print:hidden">
+                      <summary className="cursor-pointer py-1 underline">{t("doc.mistake")}</summary>
+                      <ul className="pb-1">
+                        {l.jobs.map(
+                          (j) =>
+                            j.recordId && (
+                              <li key={j.recordId} className="flex items-center justify-between gap-3 py-1">
+                                <span>
+                                  <span className="font-mono">{j.plate || "—"}</span> · {num(j.quantity)}
+                                </span>
+                                <button
+                                  type="button"
+                                  className="min-h-8 rounded border border-red-300 px-2 text-red-700"
+                                  onClick={() => onRemove(l.itemName, { recordId: j.recordId as string, plate: j.plate })}
+                                >
+                                  {t("doc.remove")}
+                                </button>
+                              </li>
+                            ),
+                        )}
+                      </ul>
+                    </details>
+                  )}
                 </td>
                 <td className="py-1.5 pr-2 text-right tabular-nums">{num(l.quantity)}</td>
                 <td className="hidden py-1.5 pr-2 text-right tabular-nums sm:table-cell print:table-cell">{kz(l.unitPrice)}</td>

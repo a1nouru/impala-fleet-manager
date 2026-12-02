@@ -14,6 +14,7 @@ import { OCR_SYSTEM, ocrSchema } from "@/lib/nilo/invoice-ocr";
 import { PAGE_TYPES } from "@/lib/nilo/client";
 import {
   buildStatement,
+  type Issued,
   type Movement,
   type Range,
   type Unit,
@@ -113,8 +114,10 @@ async function pageAll<T>(
   }
 }
 
-// The company's statement for a range, computed from the movement log.
-async function statementFor(s: NiloSession, range: Range) {
+// The company's statement for a range, computed from its whole movement log (a later return
+// reaches back to the charge it undoes).
+// ponytail: reads every movement of the company each time; filter by date once that is slow.
+async function statementFor(s: NiloSession, range: Range, issued: Issued[]) {
   type Row = {
     unit_id: string;
     type: Movement["type"];
@@ -132,19 +135,17 @@ async function statementFor(s: NiloSession, range: Range) {
       };
     };
   };
-  const rows = await pageAll<Row>((from, to) => {
-    const q = s.db
+  const rows = await pageAll<Row>((from, to) =>
+    s.db
       .from("nilo_movements")
       .select(
         "unit_id, type, quantity, company, vehicle_plate, maintenance_record_id, created_at, unit:nilo_units(code, line:nilo_invoice_lines(unit_cost, container_size, item:nilo_items(name)))",
       )
       .eq("company", s.company)
-      .lt("created_at", range.to);
-    return (range.from === null ? q : q.gte("created_at", range.from))
       .order("id")
       .range(from, to)
-      .returns<Row[]>();
-  });
+      .returns<Row[]>(),
+  );
   const units = new Map<string, Unit>(
     rows.map((r) => [
       r.unit_id,
@@ -169,7 +170,13 @@ async function statementFor(s: NiloSession, range: Range) {
     recordId: r.maintenance_record_id,
     at: r.created_at,
   }));
-  return buildStatement(s.company, range, [...units.values()], movements);
+  return buildStatement(
+    s.company,
+    range,
+    [...units.values()],
+    movements,
+    issued,
+  );
 }
 
 // The company's earlier statements, newest first.
@@ -177,19 +184,25 @@ async function priorStatements(s: NiloSession): Promise<PriorStatement[]> {
   const rows = must(
     await s.db
       .from("nilo_statements")
-      .select("statement_no, period_end, total, status, paid_at")
+      .select(
+        "statement_no, period_start, period_end, issued_at, total, status, paid_at",
+      )
       .eq("company", s.company)
       .order("period_end", { ascending: false }),
   ) as {
     statement_no: string;
+    period_start: string | null;
     period_end: string;
+    issued_at: string;
     total: number;
     status: "issued" | "paid";
     paid_at: string | null;
   }[];
   return rows.map((r) => ({
     statementNo: r.statement_no,
+    from: r.period_start,
     to: r.period_end,
+    issuedAt: r.issued_at,
     total: Number(r.total),
     status: r.status,
     paidAt: r.paid_at,
@@ -208,11 +221,12 @@ async function statementDocFor(
   month: string,
   issue: { issuedAt: string; statementNo: string } | null,
 ): Promise<StatementDoc> {
-  const [st, prior] = await Promise.all([
-    statementFor(s, rangeOf(month)),
-    priorStatements(s),
-  ]);
-  return buildStatementDoc(st, prior, issue);
+  const prior = await priorStatements(s);
+  return buildStatementDoc(
+    await statementFor(s, rangeOf(month), prior),
+    prior,
+    issue,
+  );
 }
 
 const READS: Record<string, Handler> = {
@@ -606,6 +620,100 @@ const WRITES: Record<string, Handler> = {
         p_codes: codes ?? [],
       }),
     );
+    return { ok: true };
+  },
+
+  // Takes one part off a maintenance job because it was entered by mistake: the stock goes
+  // back to Nilo, and the job's parts list and cost shrink to match.
+  "remove-part": async (s, req) => {
+    const { recordId, itemName } = (await req.json()) as {
+      recordId: string;
+      itemName: string;
+    };
+    type Row = {
+      type: "consume" | "receive";
+      quantity: number;
+      vehicle_plate: string | null;
+      unit: {
+        line: {
+          item_id: string;
+          unit_cost: number;
+          container_size: number | null;
+          item: { name: string };
+        };
+      };
+    };
+    const rows = await pageAll<Row>((from, to) =>
+      s.db
+        .from("nilo_movements")
+        .select(
+          "type, quantity, vehicle_plate, unit:nilo_units(line:nilo_invoice_lines(item_id, unit_cost, container_size, item:nilo_items(name)))",
+        )
+        .eq("company", s.company)
+        .eq("maintenance_record_id", recordId)
+        .in("type", ["consume", "receive"])
+        .order("id")
+        .range(from, to)
+        .returns<Row[]>(),
+    );
+    // What the job holds now, per part: quantity and what it was charged for it.
+    const held = new Map<
+      string,
+      { name: string; quantity: number; value: number }
+    >();
+    for (const r of rows) {
+      const { item_id, unit_cost, container_size, item } = r.unit.line;
+      const signed = (r.type === "consume" ? 1 : -1) * Number(r.quantity);
+      const h = held.get(item_id) ?? { name: item.name, quantity: 0, value: 0 };
+      h.quantity += signed;
+      h.value += (signed * Number(unit_cost)) / Number(container_size ?? 1);
+      held.set(item_id, h);
+    }
+    const removed = [...held].find(
+      ([, h]) => h.name === itemName && h.quantity > 0,
+    );
+    if (!removed)
+      throw new HttpError(404, "That part is no longer on this job");
+
+    const setParts = (without?: string) =>
+      s.db.rpc("nilo_set_record_parts", {
+        p_company: s.company,
+        p_record: recordId,
+        p_plate: rows[0].vehicle_plate,
+        p_user: s.email,
+        p_parts: [...held]
+          .filter(([id, h]) => id !== without && h.quantity > 0)
+          .map(([id, h]) => ({ item_id: id, quantity: h.quantity })),
+      });
+    must(await setParts(removed[0]));
+
+    const app = await createSessionClient();
+    const { data: record } = await app
+      .from("maintenance_records")
+      .select("parts, cost")
+      .eq("id", recordId)
+      .maybeSingle<{ parts: string[] | null; cost: number | null }>();
+    // A job deleted since has nothing left to correct.
+    if (!record) return { ok: true };
+    const { error } = await app
+      .from("maintenance_records")
+      .update({
+        // ponytail: matches the job's "Name (Qty: n)" entry by exact Nilo name; a job
+        // imported under an older spelling keeps its text line (stock and bill still corrected).
+        parts: (record.parts ?? []).filter(
+          (p) => !p.startsWith(`${itemName} (Qty:`),
+        ),
+        cost: Math.max(
+          0,
+          Math.round((Number(record.cost ?? 0) - removed[1].value) * 100) / 100,
+        ),
+      })
+      .eq("id", recordId);
+    if (error) {
+      // The job did not change, so it keeps its stock.
+      await setParts();
+      throw new HttpError(400, error.message);
+    }
     return { ok: true };
   },
 
