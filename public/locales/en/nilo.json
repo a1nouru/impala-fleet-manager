@@ -124,13 +124,13 @@
     "dueSoFar": "Amount due so far",
     "provisionalNote": "Not issued yet: figures can still change until this month's statement is issued.",
     "amount": "Amount",
-    "total": "Total this period",
+    "total": "Parts total (before margin)",
     "returned": "returned",
     "unpaid": "Unpaid earlier statements",
     "payments": "Payments received this period",
     "payBy": "Please pay {{amount}} by {{date}}.",
     "reference": "Use reference {{ref}} on the bank transfer.",
-    "pricing": "Parts are billed at the unit cost on their purchase invoice. Bulk items are billed per measure used.",
+    "pricing": "Parts are listed at the unit cost on their purchase invoice; bulk items per measure used. Nilo Garage's margin is added on the period total.",
     "open": "Open full statement",
     "print": "Print / PDF",
     "purchases": "Parts purchased · {{period}}",
@@ -140,6 +140,7 @@
     "unitPrice": "Unit price",
     "mistake": "Added by mistake?",
     "remove": "Remove",
-    "removeConfirm": "Remove {{item}} from the job on {{plate}}? It goes back into Nilo stock and comes off this statement."
+    "removeConfirm": "Remove {{item}} from the job on {{plate}}? It goes back into Nilo stock and comes off this statement.",
+    "markup": "Nilo Garage margin ({{percent}}%)"
   }
 }

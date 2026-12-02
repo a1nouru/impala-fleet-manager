@@ -124,13 +124,13 @@
     "dueSoFar": "A pagar até agora",
     "provisionalNote": "Ainda não emitido: os valores podem mudar até o extrato deste mês ser emitido.",
     "amount": "Valor",
-    "total": "Total do período",
+    "total": "Total de peças (antes da margem)",
     "returned": "devolvida",
     "unpaid": "Extratos anteriores por pagar",
     "payments": "Pagamentos recebidos no período",
     "payBy": "Por favor pague {{amount}} até {{date}}.",
     "reference": "Use a referência {{ref}} na transferência bancária.",
-    "pricing": "As peças são faturadas ao custo unitário da fatura de compra. Artigos a granel são faturados pela quantidade usada.",
+    "pricing": "As peças são listadas ao custo unitário da fatura de compra; artigos a granel pela quantidade usada. A margem da Nilo Garage é adicionada ao total do período.",
     "open": "Abrir extrato completo",
     "print": "Imprimir / PDF",
     "purchases": "Peças compradas · {{period}}",
@@ -140,6 +140,7 @@
     "unitPrice": "Preço unitário",
     "mistake": "Adicionado por engano?",
     "remove": "Remover",
-    "removeConfirm": "Remover {{item}} da manutenção da viatura {{plate}}? Volta ao stock da Nilo e sai deste extrato."
+    "removeConfirm": "Remover {{item}} da manutenção da viatura {{plate}}? Volta ao stock da Nilo e sai deste extrato.",
+    "markup": "Margem da Nilo Garage ({{percent}}%)"
   }
 }

@@ -69,6 +69,10 @@ export type StatementDoc = {
     paymentsReceived: { statementNo: string; paidAt: string; total: number }[];
     charges: number;
     credits: number;
+    // Nilo's margin on this period's net parts, and the period's total with it.
+    markupRate: number;
+    markup: number;
+    total: number;
     amountDue: number;
   };
   lines: DocLine[];
@@ -80,6 +84,9 @@ const sum = (xs: number[]) => cents(xs.reduce((a, b) => a + b, 0));
 // NILO-RE-202611: company and the month covered.
 export const statementNo = (company: Company, month: string) =>
   `NILO-${company === "royal" ? "RE" : "IM"}-${month.replace("-", "")}`;
+
+// Nilo's profit: added on top of the period's net parts spend.
+export const MARKUP_RATE = 0.3;
 
 // Payment is due 15 days after the statement date.
 export const PAYMENT_DAYS = 15;
@@ -114,6 +121,8 @@ export function buildStatementDoc(
   const charges = sum(lines.filter((l) => l.amount > 0).map((l) => l.amount));
   const credits = sum(lines.filter((l) => l.amount < 0).map((l) => -l.amount));
   const previousBalance = sum(unpaid.map((p) => p.total));
+  const markup = cents((charges - credits) * MARKUP_RATE);
+  const total = cents(charges - credits + markup);
 
   return {
     company: st.company,
@@ -131,7 +140,10 @@ export function buildStatementDoc(
         .map((p) => ({ statementNo: p.statementNo, paidAt: p.paidAt as string, total: p.total })),
       charges,
       credits,
-      amountDue: cents(previousBalance + charges - credits),
+      markupRate: MARKUP_RATE,
+      markup,
+      total,
+      amountDue: cents(previousBalance + total),
     },
     lines,
   };

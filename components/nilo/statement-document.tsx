@@ -69,6 +69,10 @@ export function StatementDocument({
           <Row k={t("doc.previousBalance")} v={kz(a.previousBalance)} />
           <Row k={t("doc.charges")} v={`+ ${kz(a.charges)}`} />
           <Row k={t("doc.credits")} v={`− ${kz(a.credits)}`} />
+          {/* Statements issued before the margin existed have none. */}
+          {a.markupRate !== undefined && (
+            <Row k={t("doc.markup", { percent: Math.round(a.markupRate * 100) })} v={`+ ${kz(a.markup)}`} />
+          )}
           <div className="flex items-center justify-between gap-3 bg-gray-900 px-3 py-3 text-white">
             <dt className="font-semibold">{doc.provisional ? t("doc.dueSoFar") : t("doc.amountDue")}</dt>
             <dd className="text-lg font-bold tabular-nums">{kz(a.amountDue)}</dd>

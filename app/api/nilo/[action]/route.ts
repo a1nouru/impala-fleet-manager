@@ -754,9 +754,8 @@ const WRITES: Record<string, Handler> = {
           period_start: doc.from,
           period_end: doc.to,
           lines: doc,
-          // This statement's own net charges; earlier unpaid balances live on their own statements.
-          total:
-            Math.round((doc.account.charges - doc.account.credits) * 100) / 100,
+          // This statement's own total, margin included; earlier unpaid balances live on their own statements.
+          total: doc.account.total,
           issued_by: s.email,
         })
         .select()

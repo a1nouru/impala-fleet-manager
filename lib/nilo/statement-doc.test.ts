@@ -47,7 +47,17 @@ test("the same part on the same day at the same price is one dated line, whateve
 
 test("a part returned before its month is issued just comes off the list", () => {
   const doc = buildStatementDoc(st, [], null);
-  assert.deepEqual([doc.account.charges, doc.account.credits, doc.account.amountDue], [412500, 0, 412500]);
+  assert.deepEqual([doc.account.charges, doc.account.credits], [412500, 0]);
+});
+
+test("Nilo's 30% margin is added on the period's net parts, not on earlier balances", () => {
+  const doc = buildStatementDoc(st, [
+    { statementNo: "NILO-RE-202610", from: null, issuedAt: "2026-11-01T08:00:00Z", to: NOV.from, total: 100000, status: "issued", paidAt: null },
+  ], null);
+  assert.deepEqual(
+    [doc.account.markup, doc.account.total, doc.account.previousBalance, doc.account.amountDue],
+    [123750, 536250, 100000, 636250],
+  );
 });
 
 test("a part returned after its month was issued is a credit on the next statement", () => {
@@ -55,7 +65,7 @@ test("a part returned after its month was issued is a credit on the next stateme
   const late = [...log, mv("t", "receive", 1, "LDA-1", "job-a", "2026-12-03T10:00:00+00:00")];
   const build = (month: string) =>
     buildStatementDoc(buildStatement("royal", monthRange(month)!, [tyre, tyre2, oil], late, [novIssued]), [], null);
-  assert.equal(build("2026-11").account.amountDue, 412500);
+  assert.equal(build("2026-11").account.charges, 412500);
   assert.deepEqual(
     build("2026-12").lines.map((l) => [l.date, l.itemName, l.quantity, l.amount]),
     [["2026-12-03", "Pneu Roadking", -1, -200000]],
@@ -64,7 +74,7 @@ test("a part returned after its month was issued is a credit on the next stateme
   const early = { ...NOV, issuedAt: "2026-12-04T08:00:00Z" };
   const doc = (month: string) =>
     buildStatementDoc(buildStatement("royal", monthRange(month)!, [tyre, tyre2, oil], late, [early]), [], null);
-  assert.deepEqual([doc("2026-11").account.amountDue, doc("2026-12").lines.length], [212500, 0]);
+  assert.deepEqual([doc("2026-11").account.charges, doc("2026-12").lines.length], [212500, 0]);
 });
 
 test("a statement not issued yet is provisional, unnumbered, and due 15 days after the month ends", () => {
@@ -80,7 +90,7 @@ test("only unpaid statements of earlier periods carry into the amount due; payme
     { statementNo: "NILO-RE-202612", from: null, issuedAt: "2026-01-01T00:00:00Z", to: "2026-12-31T23:00:00Z", total: 999, status: "issued", paidAt: null },
   ], { issuedAt: "2026-12-02T09:00:00Z", statementNo: "NILO-RE-202611" });
   assert.equal(doc.account.previousBalance, 300000);
-  assert.equal(doc.account.amountDue, 712500);
+  assert.equal(doc.account.amountDue, 836250);
   assert.deepEqual(doc.account.paymentsReceived.map((p) => p.statementNo), ["NILO-RE-202609"]);
   assert.deepEqual([doc.provisional, doc.statementNo, doc.dueDate], [false, "NILO-RE-202611", "2026-12-17"]);
 });
