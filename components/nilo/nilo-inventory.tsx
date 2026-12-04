@@ -12,6 +12,8 @@ import { useTranslation } from "@/hooks/useTranslation";
 import { coveredDays, previousMonth, type StatementDoc } from "@/lib/nilo/statement-doc";
 import { StatementDocument } from "@/components/nilo/statement-document";
 import { fileUrl, kz, nilo, type Invoice, type InvoiceLine as Line, type NiloMe, type StockRow } from "@/lib/nilo/client";
+import FinanceTab from "./finance/finance-tab";
+import { Loading } from "./loading";
 import NewPurchaseDialog from "./new-purchase-dialog";
 import { fail, link, qty, stack, tap } from "./ui";
 
@@ -48,8 +50,8 @@ export default function NiloInventory() {
         )}
       </div>
       <Tabs defaultValue="stock">
-        <TabsList className="grid h-auto w-full grid-cols-4">
-          {(["stock", "purchases", "scan", "statements"] as const).map((k) => (
+        <TabsList className="grid h-auto w-full grid-cols-5">
+          {(["stock", "purchases", "scan", "statements", "finance"] as const).map((k) => (
             <TabsTrigger key={k} value={k} className="min-h-11 whitespace-normal px-1 text-xs leading-tight sm:min-h-0 sm:text-sm">
               {t(`tabs.${k}`)}
             </TabsTrigger>
@@ -63,6 +65,9 @@ export default function NiloInventory() {
         </TabsContent>
         <TabsContent value="scan">
           <ScanTab />
+        </TabsContent>
+        <TabsContent value="finance">
+          <FinanceTab me={me} />
         </TabsContent>
         <TabsContent value="statements">
           <StatementsTab me={me} />
@@ -628,14 +633,6 @@ function MonthStatement({ month, issue }: { month: string; issue: ReactNode }) {
         {doc.provisional && issue}
       </div>
       <StatementDocument doc={doc} onRemove={remove} />
-    </div>
-  );
-}
-
-function Loading() {
-  return (
-    <div className="flex justify-center py-10">
-      <Loader2 className="h-6 w-6 animate-spin text-muted-foreground" />
     </div>
   );
 }

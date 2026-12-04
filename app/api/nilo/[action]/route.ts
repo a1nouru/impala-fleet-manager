@@ -1,7 +1,5 @@
-import { createHash, randomUUID } from "node:crypto";
+import { randomUUID } from "node:crypto";
 import { NextRequest, NextResponse } from "next/server";
-import Anthropic from "@anthropic-ai/sdk";
-import { betaZodOutputFormat } from "@anthropic-ai/sdk/helpers/beta/zod";
 import { createClient as createSessionClient } from "@/lib/supabase/server";
 import { niloSession, type NiloSession } from "@/lib/nilo/server";
 import {
@@ -9,15 +7,27 @@ import {
   nifAndNumber,
   type InvoiceDraft,
 } from "@/lib/nilo/invoice-checks";
+import { BUCKETS } from "@/lib/nilo/client";
+import { FINANCE_READS, FINANCE_WRITES } from "@/lib/nilo/finance-api";
 import { itemKey } from "@/lib/nilo/ingest";
 import { OCR_SYSTEM, ocrSchema } from "@/lib/nilo/invoice-ocr";
-import { PAGE_TYPES } from "@/lib/nilo/client";
+import {
+  HttpError,
+  approverOnly,
+  documentPages,
+  isDay,
+  loadLog,
+  must,
+  pageAll,
+  readDocument,
+  safeName,
+  sha256,
+  type Handler,
+} from "@/lib/nilo/api";
 import {
   buildStatement,
   type Issued,
-  type Movement,
   type Range,
-  type Unit,
 } from "@/lib/nilo/ledger";
 import {
   buildStatementDoc,
@@ -30,65 +40,6 @@ import {
 
 export const runtime = "nodejs";
 
-type Handler = (s: NiloSession, req: NextRequest) => Promise<unknown>;
-
-class HttpError extends Error {
-  constructor(
-    public status: number,
-    message: string,
-  ) {
-    super(message);
-  }
-}
-
-const must = <T>(r: { data: T; error: { message: string } | null }): T => {
-  if (r.error) throw new HttpError(400, r.error.message);
-  return r.data;
-};
-
-const approverOnly = (s: NiloSession) => {
-  if (!s.isApprover)
-    throw new HttpError(403, "Only Nilo approvers can do this");
-};
-
-// One hash over every page in order; a single file hashes the same as before multi-page uploads.
-const sha256 = async (files: File[]) => {
-  const h = createHash("sha256");
-  for (const f of files) h.update(Buffer.from(await f.arrayBuffer()));
-  return h.digest("hex");
-};
-
-const safeName = (f: File) => f.name.replace(/[^\w.-]+/g, "_");
-
-// Invoice pages: phone photos or a PDF. Claude takes images up to 5 MB and requests up to
-// 32 MB (base64 adds a third), so the browser shrinks photos before sending.
-const MAX_PAGES = 10;
-const MAX_IMAGE = 5 * 1024 * 1024;
-const MAX_PDF = 10 * 1024 * 1024;
-const MAX_TOTAL = 20 * 1024 * 1024;
-
-function invoicePages(form: FormData): File[] {
-  const files = form
-    .getAll("files")
-    .filter((f): f is File => typeof f !== "string" && f.size > 0);
-  if (files.length === 0)
-    throw new HttpError(400, "Add a photo or file of the invoice");
-  if (files.length > MAX_PAGES)
-    throw new HttpError(400, `At most ${MAX_PAGES} pages per invoice`);
-  for (const f of files) {
-    if (!PAGE_TYPES.includes(f.type))
-      throw new HttpError(
-        400,
-        `${f.name}: use a photo (JPG, PNG, WebP) or a PDF`,
-      );
-    if (f.size > (f.type === "application/pdf" ? MAX_PDF : MAX_IMAGE))
-      throw new HttpError(400, `${f.name} is too large`);
-  }
-  if (files.reduce((n, f) => n + f.size, 0) > MAX_TOTAL)
-    throw new HttpError(400, "The pages are too large together");
-  return files;
-}
-
 async function cutoverAt(s: NiloSession): Promise<string | null> {
   const row = must(
     await s.db
@@ -100,83 +51,11 @@ async function cutoverAt(s: NiloSession): Promise<string | null> {
   return row?.value ?? null;
 }
 
-async function pageAll<T>(
-  q: (
-    from: number,
-    to: number,
-  ) => PromiseLike<{ data: T[] | null; error: { message: string } | null }>,
-) {
-  const out: T[] = [];
-  for (let from = 0; ; from += 1000) {
-    const page = must(await q(from, from + 999)) ?? [];
-    out.push(...page);
-    if (page.length < 1000) return out;
-  }
-}
-
 // The company's statement for a range, computed from its whole movement log (a later return
 // reaches back to the charge it undoes).
-// ponytail: reads every movement of the company each time; filter by date once that is slow.
 async function statementFor(s: NiloSession, range: Range, issued: Issued[]) {
-  type Row = {
-    unit_id: string;
-    type: Movement["type"];
-    quantity: number;
-    company: Movement["company"];
-    vehicle_plate: string | null;
-    maintenance_record_id: string | null;
-    created_at: string;
-    unit: {
-      code: string;
-      line: {
-        unit_cost: number;
-        container_size: number | null;
-        item: { name: string };
-      };
-    };
-  };
-  const rows = await pageAll<Row>((from, to) =>
-    s.db
-      .from("nilo_movements")
-      .select(
-        "unit_id, type, quantity, company, vehicle_plate, maintenance_record_id, created_at, unit:nilo_units(code, line:nilo_invoice_lines(unit_cost, container_size, item:nilo_items(name)))",
-      )
-      .eq("company", s.company)
-      .order("id")
-      .range(from, to)
-      .returns<Row[]>(),
-  );
-  const units = new Map<string, Unit>(
-    rows.map((r) => [
-      r.unit_id,
-      {
-        id: r.unit_id,
-        code: r.unit.code,
-        itemName: r.unit.line.item.name,
-        unitCost: Number(r.unit.line.unit_cost),
-        containerSize:
-          r.unit.line.container_size === null
-            ? null
-            : Number(r.unit.line.container_size),
-      },
-    ]),
-  );
-  const movements: Movement[] = rows.map((r) => ({
-    unitId: r.unit_id,
-    type: r.type,
-    quantity: Number(r.quantity),
-    company: r.company,
-    vehiclePlate: r.vehicle_plate,
-    recordId: r.maintenance_record_id,
-    at: r.created_at,
-  }));
-  return buildStatement(
-    s.company,
-    range,
-    [...units.values()],
-    movements,
-    issued,
-  );
+  const { units, movements } = await loadLog(s, s.company);
+  return buildStatement(s.company, range, units, movements, issued);
 }
 
 // The company's earlier statements, newest first.
@@ -230,6 +109,8 @@ async function statementDocFor(
 }
 
 const READS: Record<string, Handler> = {
+  ...FINANCE_READS,
+
   me: async (s) => ({
     email: s.email,
     company: s.company,
@@ -263,7 +144,6 @@ const READS: Record<string, Handler> = {
   purchases: async (s, req) => {
     const from = req.nextUrl.searchParams.get("from") ?? "";
     const to = req.nextUrl.searchParams.get("to") ?? "";
-    const isDay = (d: string) => /^\d{4}-\d{2}-\d{2}$/.test(d);
     if (!isDay(from) || !isDay(to) || from > to)
       throw new HttpError(400, "Pick a valid date range");
     return pageAll((f, t) =>
@@ -363,8 +243,7 @@ const READS: Record<string, Handler> = {
 
   file: async (s, req) => {
     const bucket = req.nextUrl.searchParams.get("bucket") ?? "";
-    if (bucket !== "nilo-invoices" && bucket !== "nilo-payments")
-      throw new HttpError(400, "bad bucket");
+    if (!(BUCKETS as readonly string[]).includes(bucket)) throw new HttpError(400, "bad bucket");
     const path = req.nextUrl.searchParams.get("path") ?? "";
     if (!path.endsWith("/")) {
       const signed = must(
@@ -400,77 +279,27 @@ const READS: Record<string, Handler> = {
 };
 
 const WRITES: Record<string, Handler> = {
+  ...FINANCE_WRITES,
+
   // Reads invoice pages with Claude. Writes nothing; the dialog shows the result for review.
   ocr: async (s, req) => {
-    const files = invoicePages(await req.formData());
-    if (!process.env.ANTHROPIC_API_KEY)
-      throw new HttpError(
-        503,
-        "Invoice reading is not configured (ANTHROPIC_API_KEY)",
-      );
+    const files = documentPages(await req.formData(), "invoice");
     const names = (
       await pageAll<{ name: string }>((from, to) =>
         s.db.from("nilo_items").select("name").order("name").range(from, to),
       )
     ).map((i) => i.name);
-    const content: Anthropic.Beta.BetaContentBlockParam[] = [];
-    for (const [i, f] of files.entries()) {
-      const data = Buffer.from(await f.arrayBuffer()).toString("base64");
-      content.push({ type: "text", text: `Page ${i + 1}` });
-      content.push(
-        f.type === "application/pdf"
-          ? {
-              type: "document",
-              source: { type: "base64", media_type: "application/pdf", data },
-            }
-          : {
-              type: "image",
-              source: {
-                type: "base64",
-                media_type: f.type as "image/jpeg" | "image/png" | "image/webp",
-                data,
-              },
-            },
-      );
-    }
-    content.push({
-      type: "text",
-      text: `Catalogue of existing part names:\n${names.join("\n") || "(empty)"}\n\nTranscribe this invoice.`,
+    return readDocument(files, {
+      noun: "invoice",
+      system: OCR_SYSTEM,
+      schema: ocrSchema,
+      ask: `Catalogue of existing part names:\n${names.join("\n") || "(empty)"}\n\nTranscribe this invoice.`,
     });
-    try {
-      const res = await new Anthropic().beta.messages.parse({
-        model: "claude-opus-5-5",
-        max_tokens: 16000,
-        betas: ["server-side-fallback-2026-07-01"],
-        fallbacks: "default",
-        system: OCR_SYSTEM,
-        messages: [{ role: "user", content }],
-        output_config: { format: betaZodOutputFormat(ocrSchema) },
-      });
-      if (res.stop_reason === "refusal" || !res.parsed_output)
-        throw new HttpError(
-          422,
-          "Could not read this invoice. Fill it in by hand.",
-        );
-      return res.parsed_output;
-    } catch (e) {
-      if (e instanceof Anthropic.RateLimitError)
-        throw new HttpError(
-          429,
-          "Invoice reading is busy. Try again in a moment.",
-        );
-      if (e instanceof Anthropic.APIError)
-        throw new HttpError(
-          502,
-          `Invoice reading failed (${e.status ?? "network"})`,
-        );
-      throw e;
-    }
   },
 
   invoice: async (s, req) => {
     const form = await req.formData();
-    const files = invoicePages(form);
+    const files = documentPages(form, "invoice");
     const meta = JSON.parse(String(form.get("meta"))) as Omit<
       InvoiceDraft,
       "fileSha256" | "lines"

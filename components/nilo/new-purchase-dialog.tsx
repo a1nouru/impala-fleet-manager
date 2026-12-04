@@ -8,9 +8,9 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { toast } from "@/components/ui/use-toast";
 import { useTranslation } from "@/hooks/useTranslation";
-import { nilo, PAGE_TYPES, type StockRow } from "@/lib/nilo/client";
+import { nilo, type StockRow } from "@/lib/nilo/client";
 import type { OcrInvoice } from "@/lib/nilo/invoice-ocr";
-import { fail, tap } from "./ui";
+import { fail, shrink, tap } from "./ui";
 
 type DraftLine = {
   description: string;
@@ -31,25 +31,6 @@ const emptyLine = (): DraftLine => ({
   quantity: "1",
   unitCost: "",
 });
-
-// Phone photos run 4-12 MB and the reader takes 5 MB per image, so large or unusual photos are
-// re-encoded as JPEG at most 2400 px on the long side, which keeps print legible.
-async function shrink(f: File): Promise<File> {
-  if (!f.type.startsWith("image/")) return f;
-  if (f.size <= 3_000_000 && PAGE_TYPES.includes(f.type)) return f;
-  try {
-    const img = await createImageBitmap(f);
-    const scale = Math.min(1, 2400 / Math.max(img.width, img.height));
-    const canvas = document.createElement("canvas");
-    canvas.width = Math.round(img.width * scale);
-    canvas.height = Math.round(img.height * scale);
-    canvas.getContext("2d")?.drawImage(img, 0, 0, canvas.width, canvas.height);
-    const blob = await new Promise<Blob | null>((r) => canvas.toBlob(r, "image/jpeg", 0.85));
-    return blob ? new File([blob], `${f.name.replace(/\.\w+$/, "")}.jpg`, { type: "image/jpeg" }) : f;
-  } catch {
-    return f; // a format this browser cannot decode; the server says which types it takes
-  }
-}
 
 export default function NewPurchaseDialog({ onClose, onSaved }: { onClose: () => void; onSaved: () => void }) {
   const { t } = useTranslation("nilo");

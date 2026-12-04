@@ -29,7 +29,11 @@ export type StockRow = {
 
 export type NiloMe = { email: string; company: "royal" | "impala"; isApprover: boolean; cutoverAt: string | null };
 
-export const fileUrl = (bucket: "nilo-invoices" | "nilo-payments", path: string) =>
+// Private buckets a signed-in user may open files from.
+export const BUCKETS = ["nilo-invoices", "nilo-payments", "nilo-expenses", "nilo-bank"] as const;
+export type Bucket = (typeof BUCKETS)[number];
+
+export const fileUrl = (bucket: Bucket, path: string) =>
   `/api/nilo/file?bucket=${bucket}&path=${encodeURIComponent(path)}`;
 
 export const kz = (n: number | string | null | undefined) =>

@@ -248,3 +248,21 @@
     scroll-snap-align: start;
   }
 }
+
+/* The Nilo financial overview prints as the report alone. */
+@media print {
+  body:has(#nilo-finance-report) * {
+    visibility: hidden;
+  }
+  #nilo-finance-report,
+  #nilo-finance-report * {
+    visibility: visible;
+  }
+  #nilo-finance-report {
+    position: absolute;
+    left: 0;
+    top: 0;
+    width: 100%;
+    padding: 1cm;
+  }
+}
