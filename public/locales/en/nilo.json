@@ -204,7 +204,8 @@
       "previous": "Previous page",
       "next": "Next page",
       "markCash": "Paid in cash",
-      "markBank": "Paid from bank"
+      "markBank": "Paid from bank",
+      "search": "Search expenses"
     },
     "bank": {
       "hint": "Upload each bank statement. Every payment on it should match an expense.",

@@ -204,7 +204,8 @@
       "previous": "Página anterior",
       "next": "Página seguinte",
       "markCash": "Pago em dinheiro",
-      "markBank": "Pago pelo banco"
+      "markBank": "Pago pelo banco",
+      "search": "Pesquisar despesas"
     },
     "bank": {
       "hint": "Carregue cada extracto bancário. Cada pagamento deve corresponder a uma despesa.",

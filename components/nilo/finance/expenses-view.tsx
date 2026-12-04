@@ -87,7 +87,7 @@ export default function ExpensesView({ me }: { me: NiloMe }) {
             </option>
           ))}
         </select>
-        <Input className={tap} placeholder={t("search")} value={search} onChange={(e) => setSearch(e.target.value)} />
+        <Input className={tap} placeholder={t("finance.expenses.search")} value={search} onChange={(e) => setSearch(e.target.value)} />
         <Button className={tap} onClick={() => setDraft({})}>
           <Plus className="h-4 w-4" /> {t("finance.expenses.add")}
         </Button>

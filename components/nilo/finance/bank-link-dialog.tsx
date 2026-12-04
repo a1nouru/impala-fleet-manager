@@ -72,7 +72,7 @@ export default function BankLinkDialog({
         <p className="text-sm">
           {line.date} · {line.description} · <span className="font-semibold tabular-nums">{kz(open)}</span>
         </p>
-        <Input className={tap} placeholder={t("search")} value={search} onChange={(e) => setSearch(e.target.value)} />
+        <Input className={tap} placeholder={t("finance.expenses.search")} value={search} onChange={(e) => setSearch(e.target.value)} />
         <ul className="divide-y">
           {candidates.map((e) => {
             const key = refKey(e.ref);

@@ -40,7 +40,8 @@ export default function ExpenseDialog({
   const [paidFrom, setPaidFrom] = useState<"bank" | "cash">(draft.paidFrom ?? "bank");
   const [kept, setKept] = useState(draft.files ?? []);
   const [files, setFiles] = useState<File[]>([]);
-  const [noReceipt, setNoReceipt] = useState(false);
+  // An expense being edited that was saved without a receipt has already said so.
+  const [noReceipt, setNoReceipt] = useState(Boolean(draft.id) && !draft.files?.length);
   const [saving, setSaving] = useState(false);
 
   const label = (c: string) => t(`finance.categories.${c}`);
