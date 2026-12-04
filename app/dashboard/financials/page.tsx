@@ -42,6 +42,8 @@ import {
   PopoverTrigger,
 } from "@/components/ui/popover";
 import { cn } from "@/lib/utils";
+import { depositSlipStatus } from "@/lib/bank-slip/coverage";
+import { DepositCoverageDetail } from "@/components/deposit-coverage-detail";
 import { AGASEKE_PLATES, isAgasekeVehicle, isUrubanoRoute, isInterprocencialRoute } from "@/lib/constants";
 import { Checkbox } from "@/components/ui/checkbox";
 import { ActionDropdown } from "@/components/ui/action-dropdown";
@@ -845,16 +847,9 @@ export default function AllDailyReportsPage() {
     if (covering.length === 0) return { kind: "none" };
     const missing = linked.filter((d) => !d).length;
     if (missing > 0) return { kind: "partial", missing };
-    const statuses = covering.map((d) =>
-      d.slip_verification
-        ? d.slip_verification.status ?? (d.slip_verification.totalsMatch ? "verified" : "unverified")
-        : "no_verification"
-    );
+    const statuses = covering.map(depositSlipStatus);
     if (statuses.includes("unverified")) {
-      const bad = covering.find((d) => {
-        const sv = d.slip_verification;
-        return sv && (sv.status ?? (sv.totalsMatch ? "verified" : "unverified")) === "unverified";
-      })!.slip_verification!;
+      const bad = covering.find((d) => depositSlipStatus(d) === "unverified")!.slip_verification!;
       return { kind: "unverified", residual: bad.residual ?? bad.selectedTotal - bad.slipsTotal };
     }
     if (statuses.includes("no_verification")) return { kind: "no_verification" };
@@ -874,7 +869,7 @@ export default function AllDailyReportsPage() {
           ? "bg-red-50/50"
           : "";
 
-  const renderDateDepositBadge = (st: DateDepositStatus) => {
+  const renderDateDepositBadge = (st: DateDepositStatus, groupReports: DailyReport[]) => {
     const icon =
       st.kind === "verified" ? (
         <span className="inline-flex h-6 w-6 items-center justify-center rounded-full bg-green-100 text-green-700 cursor-help">
@@ -934,6 +929,12 @@ export default function AllDailyReportsPage() {
           <TooltipContent className="max-w-xs">
             <p className="font-semibold">{label}</p>
             <p>{message}</p>
+            <DepositCoverageDetail
+              reports={groupReports}
+              depositByReport={depositByReport}
+              netOf={calculateNetBalance}
+              formatCurrency={formatCurrency}
+            />
           </TooltipContent>
         </Tooltip>
       </TooltipProvider>
@@ -1468,7 +1469,7 @@ export default function AllDailyReportsPage() {
                     <CardContent className="p-4 space-y-3">
                       <div className="flex items-center justify-between gap-2">
                         <span className="font-medium break-words">{format(parseISO(group.date), "MMMM do, yyyy")}</span>
-                        <span className="flex-shrink-0">{renderDateDepositBadge(depositStatus)}</span>
+                        <span className="flex-shrink-0">{renderDateDepositBadge(depositStatus, group.reports)}</span>
                       </div>
                       <div className="space-y-1">
                         <div className="flex items-center gap-2 flex-wrap">
@@ -1581,7 +1582,7 @@ export default function AllDailyReportsPage() {
                   return (
                     <TableRow key={group.date} className={dateDepositRowClass(depositStatus)}>
                       <TableCell className="text-center">
-                        {renderDateDepositBadge(depositStatus)}
+                        {renderDateDepositBadge(depositStatus, group.reports)}
                       </TableCell>
                       <TableCell>{format(parseISO(group.date), "MMMM do, yyyy")}</TableCell>
                       <TableCell>
