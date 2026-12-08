@@ -3,6 +3,8 @@
 import { MobileFold } from "@/components/mobile/fold"
 import { useState, useEffect } from "react";
 import { openStoredFile } from "@/lib/storage-url";
+import { isSpreadsheet } from "@/lib/spreadsheet";
+import { SpreadsheetPreview } from "@/components/spreadsheet-preview";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { Loader2, Plus, PlusCircle, Filter, CalendarIcon, Receipt, Edit, Lock, ChevronLeft, ChevronRight, Paperclip, Search, X } from "lucide-react";
@@ -305,7 +307,7 @@ export default function CompanyExpensesPage() {
       const invalidFiles: string[] = [];
       
       for (const file of files) {
-        if (!allowedTypes.includes(file.type)) {
+        if (!allowedTypes.includes(file.type) && !isSpreadsheet(file.name)) {
           invalidFiles.push(`${file.name} (invalid type)`);
           continue;
         }
@@ -322,7 +324,7 @@ export default function CompanyExpensesPage() {
       if (invalidFiles.length > 0) {
         toast({
           title: "⚠️ Some Files Rejected",
-          description: `${invalidFiles.length} file(s) were rejected: ${invalidFiles.slice(0, 2).join(', ')}${invalidFiles.length > 2 ? '...' : ''}. Only PDF, JPG, and PNG files under 5MB are allowed.`,
+          description: `${invalidFiles.length} file(s) were rejected: ${invalidFiles.slice(0, 2).join(', ')}${invalidFiles.length > 2 ? '...' : ''}. Only PDF, JPG, PNG, Excel and CSV files under 5MB are allowed.`,
           variant: "destructive",
         });
       }
@@ -695,7 +697,7 @@ export default function CompanyExpensesPage() {
                     <input
                       type="file"
                       multiple
-                      accept=".pdf,.jpg,.jpeg,.png"
+                      accept=".pdf,.jpg,.jpeg,.png,.xlsx,.xls,.csv"
                       onChange={handleFileChange}
                       className="hidden"
                       id="receipt-upload-input"
@@ -709,7 +711,7 @@ export default function CompanyExpensesPage() {
                           Click to upload receipts
                         </div>
                         <div className="text-xs text-gray-500">
-                          PDF, JPG, PNG (max 5MB per file)
+                          PDF, JPG, PNG, Excel, CSV (max 5MB per file)
                         </div>
                         <div className="text-xs text-green-600 font-medium">
                           Select multiple files at once or add more later
@@ -1175,7 +1177,7 @@ export default function CompanyExpensesPage() {
                   <input
                     type="file"
                     multiple
-                    accept=".pdf,.jpg,.jpeg,.png"
+                    accept=".pdf,.jpg,.jpeg,.png,.xlsx,.xls,.csv"
                     onChange={handleFileChange}
                     className="hidden"
                     id="receipt-upload-edit"
@@ -1187,7 +1189,7 @@ export default function CompanyExpensesPage() {
                         Upload additional receipts
                       </div>
                       <div className="text-xs text-gray-500">
-                        PDF, JPG, PNG (max 5MB)
+                        PDF, JPG, PNG, Excel, CSV (max 5MB)
                       </div>
                     </div>
                   </label>
@@ -1290,6 +1292,11 @@ export default function CompanyExpensesPage() {
                     </Button>
                   </div>
                 </div>
+                {receipt.receipt_url && isSpreadsheet(receipt.file_name) && (
+                  <div className="mt-3">
+                    <SpreadsheetPreview storedUrl={receipt.receipt_url} />
+                  </div>
+                )}
                 {receipt.receipt_url && (
                   <div className="mt-3">
                     <div className="text-xs text-gray-400 break-all">
