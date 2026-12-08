@@ -1259,7 +1259,7 @@ export const financialService = {
     try {
       const { data, error } = await supabase
         .from('company_expenses')
-        .select('*')
+        .select('*, company_expense_receipts(*)')
         .order('expense_date', { ascending: false });
 
       if (error) {
@@ -1283,22 +1283,7 @@ export const financialService = {
         throw error;
       }
 
-      // Get receipts for each expense
-      const expenses = data || [];
-      for (const expense of expenses) {
-        try {
-          const { data: receipts } = await supabase
-            .from('company_expense_receipts')
-            .select('*')
-            .eq('expense_id', expense.id);
-          expense.company_expense_receipts = receipts || [];
-        } catch (receiptError) {
-          console.warn('Could not load receipts for expense:', expense.id, receiptError);
-          expense.company_expense_receipts = [];
-        }
-      }
-
-      return expenses;
+      return data || [];
     } catch (error: any) {
       console.error('Caught error in getCompanyExpenses:', error);
       
