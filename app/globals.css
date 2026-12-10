@@ -249,20 +249,37 @@
   }
 }
 
-/* The Nilo financial overview prints as the report alone. */
+/* Report pages (Nilo finance, driver records) print only the report. */
 @media print {
-  body:has(#nilo-finance-report) * {
+  /* Pages with a printable report print only that report. `body` keeps the visible
+     rule as specific as the hidden one so it wins. */
+  body:has(#nilo-finance-report, #driver-records-report) * {
     visibility: hidden;
   }
-  #nilo-finance-report,
-  #nilo-finance-report * {
+  body #nilo-finance-report,
+  body #driver-records-report,
+  body #nilo-finance-report *,
+  body #driver-records-report * {
     visibility: visible;
   }
-  #nilo-finance-report {
+  #nilo-finance-report,
+  #driver-records-report {
     position: absolute;
     left: 0;
     top: 0;
     width: 100%;
+  }
+  #nilo-finance-report {
     padding: 1cm;
+  }
+  /* Driver Records: @page is set by its Export PDF button to keep the screen layout. */
+  #driver-records-report,
+  #driver-records-report * {
+    print-color-adjust: exact;
+    -webkit-print-color-adjust: exact;
+  }
+  #driver-records-report [data-slot="card"]:not(:has(table)),
+  #driver-records-report tr {
+    break-inside: avoid;
   }
 }

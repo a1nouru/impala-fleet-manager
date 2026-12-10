@@ -1,8 +1,8 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { format, subMonths, startOfMonth } from "date-fns";
-import { Award, CircleDot, Disc, Gauge, Loader2, Trophy, Wrench } from "lucide-react";
+import { Award, CircleDot, Disc, Download, Gauge, Loader2, Trophy, Wrench } from "lucide-react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -62,6 +62,19 @@ export default function DriverRecordsPage() {
   const [scores, setScores] = useState<DriverScore[]>([]);
   const [maintenance, setMaintenance] = useState<MaintenanceRow[]>([]);
   const [selected, setSelected] = useState<DriverScore | null>(null);
+  const reportRef = useRef<HTMLDivElement>(null);
+
+  // Prints on an A4-landscape-shaped page scaled to the report's on-screen width, so the
+  // PDF keeps the screen layout (breakpoints included) and still prints to A4 at 1:1 proportions.
+  const exportPdf = () => {
+    const mm = reportRef.current!.offsetWidth / 277; // 297mm page minus two 10mm margins
+    const page = document.head.appendChild(document.createElement("style"));
+    page.textContent = `@page { size: ${297 * mm}px ${210 * mm}px; margin: ${10 * mm}px; }`;
+    const title = document.title;
+    document.title = `Driver Records ${range.from} to ${range.to}`;
+    window.addEventListener("afterprint", () => { page.remove(); document.title = title; }, { once: true });
+    window.print();
+  };
 
   useEffect(() => {
     let cancelled = false;
@@ -89,11 +102,14 @@ export default function DriverRecordsPage() {
     .map((s) => ({ name: s.name, revenue: Math.round(s.revenuePerDay) }));
 
   return (
-    <div className="space-y-6">
+    <div id="driver-records-report" ref={reportRef} className="space-y-6">
       <div className="flex flex-wrap items-center gap-3">
         <Trophy className="h-6 w-6" />
         <h1 className="max-sm:sr-only text-2xl font-semibold">Driver Records</h1>
         <Badge variant="outline">{ranked.length} drivers ranked</Badge>
+        <Button variant="outline" className="ml-auto print:hidden" disabled={loading} onClick={exportPdf}>
+          <Download className="mr-2 h-4 w-4" />Export PDF
+        </Button>
       </div>
 
       <Card>
@@ -126,7 +142,7 @@ export default function DriverRecordsPage() {
             </p>
           )}
 
-          <div className="kpi-strip grid gap-4 sm:grid-cols-2 lg:grid-cols-5">
+          <div className="kpi-strip grid gap-4 sm:grid-cols-2 lg:grid-cols-5 print:grid-cols-5">
             <Kpi icon={Award} title="Raise-eligible" value={ranked.filter((s) => s.tier === "raise").length}
               note={`Score ${TIERS.raise}+ of ${ranked.length} ranked`} />
             <Kpi icon={Gauge} title="Median score" value={median(ranked.map((s) => s.score!))}
@@ -161,7 +177,7 @@ export default function DriverRecordsPage() {
                 </CardContent>
               </Card>
 
-              <div className="grid gap-4 lg:grid-cols-2">
+              <div className="grid gap-4 lg:grid-cols-2 print:grid-cols-2">
                 <Card>
                   <CardHeader>
                     <CardTitle className="text-base">Tires, clutch, brakes & spare parts per 30 days driven</CardTitle>
