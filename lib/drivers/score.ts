@@ -83,6 +83,24 @@ export const COMPONENTS = [
 
 export type ComponentKey = (typeof COMPONENTS)[number]["key"];
 
+export const COMPONENT_COLORS: Record<ComponentKey, string> = {
+  revenue: "#18181b",
+  tires: "#2f5bd3",
+  clutch: "#c2410c",
+  brakes: "#f59e0b",
+  parts: "#6b93f0",
+  cost: "#a5b4fc",
+  damages: "#d4d4d8",
+};
+
+/** Points a ranked driver lost per component, biggest loss first. */
+export function pointsLost(s: DriverScore) {
+  return COMPONENTS
+    .map((c) => ({ key: c.key, label: c.label, weight: c.weight, lost: Math.round((c.weight - (s.points?.[c.key] ?? 0)) * 10) / 10 }))
+    .filter((c) => c.lost > 0)
+    .sort((a, b) => b.lost - a.lost);
+}
+
 // Puncture repairs, inner tubes and fitting labour ("colagem", "pipe", "montagem") are not replacements.
 const TIRE = /^(?!.*(pipe|colagem|reme[nid]|montagem)).*(pneu|tire|tyre|\d{2}r\s?22)/;
 // "disco de embreagem/embraiagem/embreiagem" — clutch wear is the clearest sign of rough driving.

@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { format, subMonths, startOfMonth } from "date-fns";
 import { Award, CircleDot, Disc, Download, Gauge, Loader2, Trophy, Wrench } from "lucide-react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -23,19 +23,11 @@ import { RadarLabels } from "@/components/charts/radar-labels";
 import { RadarArea } from "@/components/charts/radar-area";
 import { hrService, type MaintenanceRow } from "@/services/hrService";
 import {
-  COMPONENTS, MIN_DAYS_DRIVEN, TIERS, parsePart, scoreDrivers,
-  type ComponentKey, type DriverScore, type Tier,
+  COMPONENTS, COMPONENT_COLORS, MIN_DAYS_DRIVEN, TIERS, parsePart, pointsLost, scoreDrivers,
+  type DriverScore, type Tier,
 } from "@/lib/drivers/score";
-
-const COMPONENT_COLORS: Record<ComponentKey, string> = {
-  revenue: "#18181b",
-  tires: "#2f5bd3",
-  clutch: "#c2410c",
-  brakes: "#f59e0b",
-  parts: "#6b93f0",
-  cost: "#a5b4fc",
-  damages: "#d4d4d8",
-};
+import { downloadDriverReport } from "@/lib/drivers/report-pdf";
+import { COMPANY } from "@/lib/rental-invoice/company";
 
 const TIER_BADGE: Record<Tier, { label: string; className: string }> = {
   raise: { label: "Raise-eligible", className: "bg-emerald-600 text-white hover:bg-emerald-600" },
@@ -62,19 +54,7 @@ export default function DriverRecordsPage() {
   const [scores, setScores] = useState<DriverScore[]>([]);
   const [maintenance, setMaintenance] = useState<MaintenanceRow[]>([]);
   const [selected, setSelected] = useState<DriverScore | null>(null);
-  const reportRef = useRef<HTMLDivElement>(null);
-
-  // Prints on an A4-landscape-shaped page scaled to the report's on-screen width, so the
-  // PDF keeps the screen layout (breakpoints included) and still prints to A4 at 1:1 proportions.
-  const exportPdf = () => {
-    const mm = reportRef.current!.offsetWidth / 277; // 297mm page minus two 10mm margins
-    const page = document.head.appendChild(document.createElement("style"));
-    page.textContent = `@page { size: ${297 * mm}px ${210 * mm}px; margin: ${10 * mm}px; }`;
-    const title = document.title;
-    document.title = `Driver Records ${range.from} to ${range.to}`;
-    window.addEventListener("afterprint", () => { page.remove(); document.title = title; }, { once: true });
-    window.print();
-  };
+  const [exporting, setExporting] = useState(false);
 
   useEffect(() => {
     let cancelled = false;
@@ -94,6 +74,26 @@ export default function DriverRecordsPage() {
   const ranked = scores.filter((s) => s.score !== null);
   const totalDays = scores.reduce((a, s) => a + s.daysDriven, 0);
   const estimatedDays = scores.reduce((a, s) => a + s.estimatedDays, 0);
+  const estimateNote = estimatedDays > 0
+    ? `${estimatedDays} of ${totalDays} driving days have no driver on the daily report. They are assigned (est.) to the driver of the nearest maintenance record on the same vehicle within 7 days. New operational reports now require a driver.`
+    : null;
+  const kpis = [
+    { icon: Award, title: "Raise-eligible", value: ranked.filter((s) => s.tier === "raise").length, note: `Score ${TIERS.raise}+ of ${ranked.length} ranked` },
+    { icon: Gauge, title: "Median score", value: median(ranked.map((s) => s.score!)), note: `Drivers with ${MIN_DAYS_DRIVEN}+ days driven` },
+    { icon: CircleDot, title: "Tires changed", value: scores.reduce((a, s) => a + s.tires, 0), note: "Attributed to drivers" },
+    { icon: Disc, title: "Clutch discs replaced", value: scores.reduce((a, s) => a + s.clutches, 0), note: "Disco de embreagem" },
+    { icon: Wrench, title: "Spare parts replaced", value: scores.reduce((a, s) => a + s.wearParts, 0), note: "Excludes oil, filters, silicone" },
+  ];
+
+  const exportPdf = () => {
+    setExporting(true);
+    downloadDriverReport({
+      company: { name: COMPANY.legalName, logo: COMPANY.logo },
+      range, scores, kpis, note: estimateNote,
+    })
+      .catch(() => toast({ title: "Error", description: "Failed to export the PDF.", variant: "destructive" }))
+      .finally(() => setExporting(false));
+  };
 
   const scoreData = ranked.map((s) => ({ name: s.name, ...s.points }));
   const wearData = ranked.map((s) => ({ name: s.name, tires: +one(s.per30.tires), clutch: +one(s.per30.clutches), brakes: +one(s.per30.brakes), parts: +one(s.per30.wearParts) }));
@@ -102,13 +102,13 @@ export default function DriverRecordsPage() {
     .map((s) => ({ name: s.name, revenue: Math.round(s.revenuePerDay) }));
 
   return (
-    <div id="driver-records-report" ref={reportRef} className="space-y-6">
+    <div className="space-y-6">
       <div className="flex flex-wrap items-center gap-3">
         <Trophy className="h-6 w-6" />
         <h1 className="max-sm:sr-only text-2xl font-semibold">Driver Records</h1>
         <Badge variant="outline">{ranked.length} drivers ranked</Badge>
-        <Button variant="outline" className="ml-auto print:hidden" disabled={loading} onClick={exportPdf}>
-          <Download className="mr-2 h-4 w-4" />Export PDF
+        <Button variant="outline" className="ml-auto" disabled={loading || exporting} onClick={exportPdf}>
+          {exporting ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Download className="mr-2 h-4 w-4" />}Export PDF
         </Button>
       </div>
 
@@ -134,25 +134,12 @@ export default function DriverRecordsPage() {
         <div className="flex h-64 items-center justify-center"><Loader2 className="h-8 w-8 animate-spin" /></div>
       ) : (
         <>
-          {estimatedDays > 0 && (
-            <p className="rounded-md border border-dashed px-4 py-3 text-sm text-muted-foreground">
-              {estimatedDays} of {totalDays} driving days have no driver on the daily report. They are assigned
-              (<span className="font-medium">est.</span>) to the driver of the nearest maintenance record on the same
-              vehicle within 7 days. New operational reports now require a driver.
-            </p>
+          {estimateNote && (
+            <p className="rounded-md border border-dashed px-4 py-3 text-sm text-muted-foreground">{estimateNote}</p>
           )}
 
-          <div className="kpi-strip grid gap-4 sm:grid-cols-2 lg:grid-cols-5 print:grid-cols-5">
-            <Kpi icon={Award} title="Raise-eligible" value={ranked.filter((s) => s.tier === "raise").length}
-              note={`Score ${TIERS.raise}+ of ${ranked.length} ranked`} />
-            <Kpi icon={Gauge} title="Median score" value={median(ranked.map((s) => s.score!))}
-              note={`Drivers with ${MIN_DAYS_DRIVEN}+ days driven`} />
-            <Kpi icon={CircleDot} title="Tires changed" value={scores.reduce((a, s) => a + s.tires, 0)}
-              note="Attributed to drivers" />
-            <Kpi icon={Disc} title="Clutch discs replaced" value={scores.reduce((a, s) => a + s.clutches, 0)}
-              note="Disco de embreagem" />
-            <Kpi icon={Wrench} title="Spare parts replaced" value={scores.reduce((a, s) => a + s.wearParts, 0)}
-              note="Excludes oil, filters, silicone" />
+          <div className="kpi-strip grid gap-4 sm:grid-cols-2 lg:grid-cols-5">
+            {kpis.map((k) => <Kpi key={k.title} {...k} />)}
           </div>
 
           {ranked.length === 0 ? (
@@ -177,7 +164,7 @@ export default function DriverRecordsPage() {
                 </CardContent>
               </Card>
 
-              <div className="grid gap-4 lg:grid-cols-2 print:grid-cols-2">
+              <div className="grid gap-4 lg:grid-cols-2">
                 <Card>
                   <CardHeader>
                     <CardTitle className="text-base">Tires, clutch, brakes & spare parts per 30 days driven</CardTitle>
@@ -430,10 +417,7 @@ function LowestScores({ ranked, onSelect }: { ranked: DriverScore[]; onSelect: (
       </CardHeader>
       <CardContent className="divide-y">
         {lowest.map((s) => {
-          const lost = COMPONENTS
-            .map((c) => ({ ...c, lost: Math.round((c.weight - s.points![c.key]) * 10) / 10 }))
-            .filter((c) => c.lost > 0)
-            .sort((a, b) => b.lost - a.lost);
+          const lost = pointsLost(s);
           return (
             <button key={s.driverId} type="button" onClick={() => onSelect(s)}
               className="flex w-full flex-wrap items-center gap-x-4 gap-y-2 py-3 text-left hover:bg-muted/50">
