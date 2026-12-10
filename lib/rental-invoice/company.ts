@@ -7,4 +7,6 @@ export const COMPANY = {
   logo: '/invoice-logo.png' as string | null,
   logoAlt: 'Impala Express Transportes, Lda',
   seriesPrefix: 'PP 01P',
+  /** Brand accent sampled from the logo, used on printed reports. */
+  accent: '#c0306f',
 }

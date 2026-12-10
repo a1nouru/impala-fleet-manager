@@ -77,9 +77,10 @@ export default function DriverRecordsPage() {
   const estimateNote = estimatedDays > 0
     ? `${estimatedDays} of ${totalDays} driving days have no driver on the daily report. They are assigned (est.) to the driver of the nearest maintenance record on the same vehicle within 7 days. New operational reports now require a driver.`
     : null;
+  const medianScore = median(ranked.map((s) => s.score!));
   const kpis = [
     { icon: Award, title: "Raise-eligible", value: ranked.filter((s) => s.tier === "raise").length, note: `Score ${TIERS.raise}+ of ${ranked.length} ranked` },
-    { icon: Gauge, title: "Median score", value: median(ranked.map((s) => s.score!)), note: `Drivers with ${MIN_DAYS_DRIVEN}+ days driven` },
+    { icon: Gauge, title: "Median score", value: medianScore, note: `Drivers with ${MIN_DAYS_DRIVEN}+ days driven` },
     { icon: CircleDot, title: "Tires changed", value: scores.reduce((a, s) => a + s.tires, 0), note: "Attributed to drivers" },
     { icon: Disc, title: "Clutch discs replaced", value: scores.reduce((a, s) => a + s.clutches, 0), note: "Disco de embreagem" },
     { icon: Wrench, title: "Spare parts replaced", value: scores.reduce((a, s) => a + s.wearParts, 0), note: "Excludes oil, filters, silicone" },
@@ -88,8 +89,8 @@ export default function DriverRecordsPage() {
   const exportPdf = () => {
     setExporting(true);
     downloadDriverReport({
-      company: { name: COMPANY.legalName, logo: COMPANY.logo },
-      range, scores, kpis, note: estimateNote,
+      company: { name: COMPANY.legalName, logo: COMPANY.logo, accent: COMPANY.accent },
+      range, scores, kpis, medianScore, note: estimateNote,
     })
       .catch(() => toast({ title: "Error", description: "Failed to export the PDF.", variant: "destructive" }))
       .finally(() => setExporting(false));
