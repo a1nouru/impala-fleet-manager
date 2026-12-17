@@ -82,7 +82,7 @@
     "received": "na prateleira",
     "bought": "Comprada",
     "left": "restante",
-    "noCamera": "Este navegador não lê códigos com a câmara. Use o Chrome no Android, um leitor USB, ou escreva o código.",
+    "noCamera": "Não foi possível abrir a câmara. Permita o acesso à câmara para este site, ou use um leitor USB ou escreva o código.",
     "date": "Data",
     "user": "Por"
   },

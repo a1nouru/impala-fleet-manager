@@ -443,10 +443,15 @@ function ScanTab() {
   );
 }
 
-type Detector = { detect: (v: HTMLVideoElement) => Promise<{ rawValue: string }[]> };
+type DetectorCtor = typeof import("barcode-detector/ponyfill").BarcodeDetector;
 
-// Camera scanning via the browser's BarcodeDetector (Chrome/Android). Other browsers use a
-// USB scanner or typing; the hint says so.
+// Native BarcodeDetector where it exists (Chrome/Android); iOS/Safari/Firefox lack it, so
+// load the zxing-wasm ponyfill on demand there.
+async function loadDetector(): Promise<DetectorCtor> {
+  const native = (window as Window & { BarcodeDetector?: DetectorCtor }).BarcodeDetector;
+  return native ?? (await import("barcode-detector/ponyfill")).BarcodeDetector;
+}
+
 function CameraScanner({ onCode }: { onCode: (code: string) => void }) {
   const { t } = useTranslation("nilo");
   const video = useRef<HTMLVideoElement>(null);
@@ -455,19 +460,17 @@ function CameraScanner({ onCode }: { onCode: (code: string) => void }) {
   handler.current = onCode;
 
   useEffect(() => {
-    const Ctor = (window as unknown as { BarcodeDetector?: new (o: { formats: string[] }) => Detector }).BarcodeDetector;
-    if (!Ctor) {
-      setUnsupported(true);
-      return;
-    }
-    const detector = new Ctor({ formats: ["qr_code"] });
     let stream: MediaStream | null = null;
     let last = "";
     let stop = false;
-    navigator.mediaDevices
-      .getUserMedia({ video: { facingMode: "environment" } })
-      .then(async (s) => {
+    Promise.all([loadDetector(), navigator.mediaDevices.getUserMedia({ video: { facingMode: "environment" } })])
+      .then(async ([Ctor, s]) => {
         stream = s;
+        if (stop) {
+          s.getTracks().forEach((tr) => tr.stop());
+          return;
+        }
+        const detector = new Ctor({ formats: ["qr_code"] });
         if (!video.current) return;
         video.current.srcObject = s;
         await video.current.play();

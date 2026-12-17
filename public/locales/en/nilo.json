@@ -82,7 +82,7 @@
     "received": "on the shelf",
     "bought": "Bought",
     "left": "left",
-    "noCamera": "This browser cannot scan with the camera. Use Chrome on Android, a USB scanner, or type the code.",
+    "noCamera": "Could not open the camera. Allow camera access for this site, or use a USB scanner or type the code.",
     "date": "Date",
     "user": "By"
   },
