@@ -31,6 +31,28 @@ export interface Loan {
   created_by: string | null
   created_at: string
   updated_at: string
+  loan_payments: LoanPayment[]
+}
+
+export interface LoanPayment {
+  id: string
+  loan_id: string
+  amount: number
+  payment_date: string
+  bank_reference: string | null
+  from_account: string | null
+  documents: LoanDocument[]
+  notes: string | null
+  created_by: string | null
+  created_at: string
+}
+
+export interface LoanPaymentInput {
+  amount: number
+  payment_date: string
+  bank_reference?: string | null
+  from_account?: string | null
+  notes?: string | null
 }
 
 export interface LoanInput {
@@ -100,7 +122,7 @@ export const loanService = {
   getLoans: async (): Promise<Loan[]> => {
     const { data, error } = await supabaseClient
       .from('loans')
-      .select('*')
+      .select('*, loan_payments(*)')
       .order('issue_date', { ascending: false })
       .order('created_at', { ascending: false })
     if (error) throw error
@@ -116,7 +138,7 @@ export const loanService = {
         created_by: createdBy,
         documents: uploaded,
       })
-      .select()
+      .select('*, loan_payments(*)')
       .single()
     if (error) {
       await removeFiles(uploaded.map((d) => d.url))
@@ -209,6 +231,34 @@ export const loanService = {
   deleteLoan: async (loan: Loan): Promise<void> => {
     const { error } = await supabaseClient.from('loans').delete().eq('id', loan.id)
     if (error) throw error
-    await removeFiles([loan.slip_url, ...loan.documents.map((d) => d.url)].filter((u): u is string => !!u))
+    await removeFiles(
+      [
+        loan.slip_url,
+        ...loan.documents.map((d) => d.url),
+        ...loan.loan_payments.flatMap((p) => p.documents.map((d) => d.url)),
+      ].filter((u): u is string => !!u)
+    )
+  },
+
+  addPayment: async (
+    loanId: string,
+    input: LoanPaymentInput,
+    createdBy: string,
+    files: File[] = []
+  ): Promise<void> => {
+    const uploaded = await uploadDocuments(files)
+    const { error } = await supabaseClient
+      .from('loan_payments')
+      .insert({ ...input, loan_id: loanId, created_by: createdBy, documents: uploaded })
+    if (error) {
+      await removeFiles(uploaded.map((d) => d.url))
+      throw error
+    }
+  },
+
+  deletePayment: async (payment: LoanPayment): Promise<void> => {
+    const { error } = await supabaseClient.from('loan_payments').delete().eq('id', payment.id)
+    if (error) throw error
+    await removeFiles(payment.documents.map((d) => d.url))
   },
 }

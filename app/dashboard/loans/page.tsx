@@ -1,10 +1,12 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { Fragment, useCallback, useEffect, useMemo, useState } from "react";
 import { format, parseISO } from "date-fns";
 import {
   BadgeCheck,
   Banknote,
+  ChevronDown,
+  ChevronRight,
   Eye,
   EyeOff,
   Loader2,
@@ -62,6 +64,9 @@ import { useAuth } from "@/context/AuthContext";
 import { loanService, Loan, LoanDocument, LOAN_ACCOUNTS } from "@/services/loanService";
 import { openStoredFile } from "@/lib/storage-url";
 import { LoanDocumentsField } from "./loan-documents-field";
+import { LoanPaymentsPanel } from "./loan-payments-panel";
+import { loanTotals, totalPaid } from "@/lib/loans/balance";
+import { formatCurrency, todayISO } from "@/lib/loans/format";
 
 // Impala issues loans from a single company account, so the account selector
 // stays off here (Royal Express turns it on in its copy of this page).
@@ -71,13 +76,8 @@ const SHOW_ISSUING_ACCOUNT = false;
 const UNLOCK_TTL_MS = 30 * 60 * 1000;
 const UNLOCK_KEY = "loans-unlocked-until";
 
-const formatCurrency = (value: number) =>
-  value.toLocaleString("en-US", { style: "currency", currency: "AOA" });
-
 const formatDate = (value: string | null) =>
   value ? format(parseISO(value), "dd MMM yyyy") : "—";
-
-const todayISO = () => format(new Date(), "yyyy-MM-dd");
 
 type StatusFilter = "all" | "open" | "closed";
 
@@ -110,6 +110,7 @@ export default function LoansPage() {
   const [search, setSearch] = useState("");
   const [statusFilter, setStatusFilter] = useState<StatusFilter>("all");
   const [accountFilter, setAccountFilter] = useState<string>("all");
+  const [expandedId, setExpandedId] = useState<string | null>(null);
 
   // ----- dialogs -------------------------------------------------------
   const [formOpen, setFormOpen] = useState(false);
@@ -385,21 +386,7 @@ export default function LoansPage() {
     });
   }, [loans, search, statusFilter, accountFilter]);
 
-  const totals = useMemo(() => {
-    const issued = filteredLoans.reduce((sum, l) => sum + Number(l.amount), 0);
-    const outstanding = filteredLoans
-      .filter((l) => l.status === "open")
-      .reduce((sum, l) => sum + Number(l.amount), 0);
-    const repaid = filteredLoans
-      .filter((l) => l.status === "closed")
-      .reduce((sum, l) => sum + Number(l.repaid_amount ?? l.amount), 0);
-    return {
-      issued,
-      outstanding,
-      repaid,
-      openCount: filteredLoans.filter((l) => l.status === "open").length,
-    };
-  }, [filteredLoans]);
+  const totals = useMemo(() => loanTotals(filteredLoans), [filteredLoans]);
 
   if (checkingUnlock) {
     return (
@@ -486,50 +473,21 @@ export default function LoansPage() {
       </div>
 
       <div className="kpi-strip grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-        <Card>
-          <CardHeader className="pb-2">
-            <CardTitle className="text-sm font-medium text-muted-foreground">
-              {t("loans.summary.issued", "Total issued")}
-            </CardTitle>
-          </CardHeader>
-          <CardContent>
-            <div className="text-2xl font-bold">{formatCurrency(totals.issued)}</div>
-          </CardContent>
-        </Card>
-        <Card>
-          <CardHeader className="pb-2">
-            <CardTitle className="text-sm font-medium text-muted-foreground">
-              {t("loans.summary.outstanding", "Outstanding")}
-            </CardTitle>
-          </CardHeader>
-          <CardContent>
-            <div className="text-2xl font-bold text-amber-600">
-              {formatCurrency(totals.outstanding)}
-            </div>
-          </CardContent>
-        </Card>
-        <Card>
-          <CardHeader className="pb-2">
-            <CardTitle className="text-sm font-medium text-muted-foreground">
-              {t("loans.summary.repaid", "Repaid")}
-            </CardTitle>
-          </CardHeader>
-          <CardContent>
-            <div className="text-2xl font-bold text-emerald-600">
-              {formatCurrency(totals.repaid)}
-            </div>
-          </CardContent>
-        </Card>
-        <Card>
-          <CardHeader className="pb-2">
-            <CardTitle className="text-sm font-medium text-muted-foreground">
-              {t("loans.summary.openLoans", "Open loans")}
-            </CardTitle>
-          </CardHeader>
-          <CardContent>
-            <div className="text-2xl font-bold">{totals.openCount}</div>
-          </CardContent>
-        </Card>
+        {[
+          { label: t("loans.summary.issued", "Total issued"), value: formatCurrency(totals.issued), tone: "" },
+          { label: t("loans.summary.outstanding", "Outstanding"), value: formatCurrency(totals.outstanding), tone: "text-amber-600" },
+          { label: t("loans.summary.repaid", "Repaid"), value: formatCurrency(totals.repaid), tone: "text-emerald-600" },
+          { label: t("loans.summary.openLoans", "Open loans"), value: String(totals.openCount), tone: "" },
+        ].map((kpi) => (
+          <Card key={kpi.label}>
+            <CardHeader className="pb-2">
+              <CardTitle className="text-sm font-medium text-muted-foreground">{kpi.label}</CardTitle>
+            </CardHeader>
+            <CardContent>
+              <div className={`text-2xl font-bold ${kpi.tone}`}>{kpi.value}</div>
+            </CardContent>
+          </Card>
+        ))}
       </div>
 
       <Card>
@@ -605,10 +563,25 @@ export default function LoansPage() {
                   </TableRow>
                 </TableHeader>
                 <TableBody>
-                  {filteredLoans.map((loan) => (
-                    <TableRow key={loan.id}>
+                  {filteredLoans.map((loan) => {
+                    const expanded = expandedId === loan.id;
+                    const paid = totalPaid(loan.loan_payments);
+                    return (
+                    <Fragment key={loan.id}>
+                    <TableRow
+                      className="cursor-pointer"
+                      onClick={() => setExpandedId(expanded ? null : loan.id)}
+                      aria-expanded={expanded}
+                    >
                       <TableCell>
-                        <div className="font-medium">{loan.borrower_name}</div>
+                        <div className="flex items-center gap-1 font-medium">
+                          {expanded ? (
+                            <ChevronDown className="h-4 w-4 shrink-0 text-muted-foreground" />
+                          ) : (
+                            <ChevronRight className="h-4 w-4 shrink-0 text-muted-foreground" />
+                          )}
+                          {loan.borrower_name}
+                        </div>
                         {(loan.borrower_contact || loan.purpose) && (
                           <div className="text-xs text-muted-foreground">
                             {[loan.borrower_contact, loan.purpose].filter(Boolean).join(" · ")}
@@ -618,7 +591,10 @@ export default function LoansPage() {
                           <button
                             key={doc.url}
                             type="button"
-                            onClick={() => openStoredFile(doc.url)}
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              openStoredFile(doc.url);
+                            }}
                             className="flex items-center gap-1 text-xs text-blue-600 hover:underline"
                           >
                             <Paperclip className="h-3 w-3 shrink-0" />
@@ -636,6 +612,14 @@ export default function LoansPage() {
                               {formatCurrency(Number(loan.repaid_amount))}
                             </div>
                           )}
+                        {loan.status === "open" && paid > 0 && (
+                          <div className="text-xs text-muted-foreground">
+                            {t("loans.payments.paid", "Paid")} {formatCurrency(paid)} ·{" "}
+                            <span className="text-amber-600">
+                              {t("loans.payments.left", "Left")} {formatCurrency(Number(loan.amount) - paid)}
+                            </span>
+                          </div>
+                        )}
                       </TableCell>
                       {SHOW_ISSUING_ACCOUNT && (
                         <TableCell>
@@ -661,7 +645,7 @@ export default function LoansPage() {
                           </div>
                         )}
                       </TableCell>
-                      <TableCell>
+                      <TableCell onClick={(e) => e.stopPropagation()}>
                         {loan.slip_url ? (
                           <button
                             type="button"
@@ -675,7 +659,7 @@ export default function LoansPage() {
                           <span className="text-xs text-muted-foreground">—</span>
                         )}
                       </TableCell>
-                      <TableCell>
+                      <TableCell onClick={(e) => e.stopPropagation()}>
                         <div className="flex items-center justify-end gap-1">
                           {loan.status === "open" ? (
                             <Button size="sm" onClick={() => openClose(loan)}>
@@ -710,7 +694,16 @@ export default function LoansPage() {
                         </div>
                       </TableCell>
                     </TableRow>
-                  ))}
+                    {expanded && (
+                      <TableRow className="hover:bg-transparent">
+                        <TableCell colSpan={SHOW_ISSUING_ACCOUNT ? 8 : 7}>
+                          <LoanPaymentsPanel loan={loan} onChanged={loadLoans} />
+                        </TableCell>
+                      </TableRow>
+                    )}
+                    </Fragment>
+                    );
+                  })}
                 </TableBody>
               </Table>
             </div>
