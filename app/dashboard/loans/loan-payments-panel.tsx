@@ -50,7 +50,8 @@ export function LoanPaymentsPanel(props: { loan: Loan; onChanged: () => Promise<
   const { loan, onChanged } = props;
 
   const loanAmount = Number(loan.amount);
-  const rows = runningBalance(loanAmount, loan.loan_payments);
+  // Balances accrue oldest-first; the list reads newest-first.
+  const rows = runningBalance(loanAmount, loan.loan_payments).reverse();
   const paid = totalPaid(loan.loan_payments);
 
   const [formOpen, setFormOpen] = useState(false);
