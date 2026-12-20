@@ -11,8 +11,9 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { useTranslation } from "@/hooks/useTranslation";
 import { coveredDays, previousMonth, type StatementDoc } from "@/lib/nilo/statement-doc";
 import { StatementDocument } from "@/components/nilo/statement-document";
-import { fileUrl, kz, nilo, type Invoice, type InvoiceLine as Line, type NiloMe, type StockRow } from "@/lib/nilo/client";
+import { fileUrl, findUnit, kz, nilo, type Invoice, type InvoiceLine as Line, type NiloMe, type StockRow, type Trace } from "@/lib/nilo/client";
 import FinanceTab from "./finance/finance-tab";
+import CameraScanner from "./camera-scanner";
 import { Loading } from "./loading";
 import NewPurchaseDialog from "./new-purchase-dialog";
 import { fail, link, qty, stack, tap } from "./ui";
@@ -306,51 +307,55 @@ function PurchasesTab({ me }: { me: NiloMe | null }) {
   );
 }
 
-type Trace = {
-  unit: {
-    code: string;
-    status: string;
-    remaining: number;
-    line: {
-      unit_cost: number;
-      container_size: number | null;
-      item: { name: string; measure_unit: string | null };
-      invoice: { supplier: string | null; invoice_no: string | null; invoice_date: string; origin: string };
-    };
-  };
-  movements: {
-    id: number;
-    type: string;
-    quantity: number;
-    company: string | null;
-    vehicle_plate: string | null;
-    user_email: string;
-    created_at: string;
-  }[];
-};
-
 function ScanTab() {
   const { t } = useTranslation("nilo");
-  const [mode, setMode] = useState<"receive" | "trace">("receive");
+  const [mode, setMode] = useState<"tag" | "trace">("tag");
   const [code, setCode] = useState("");
   const [trace, setTrace] = useState<Trace | null>(null);
   const [log, setLog] = useState<{ code: string; ok: boolean; text: string }[]>([]);
   const [camera, setCamera] = useState(false);
+  // A barcode Nilo has not seen yet, waiting for someone to say which part it is.
+  const [unknown, setUnknown] = useState<string | null>(null);
+  const [partName, setPartName] = useState("");
+  const [parts, setParts] = useState<StockRow[]>([]);
   const input = useRef<HTMLInputElement>(null);
+  const note = (c: string, ok: boolean, text: string) => setLog((l) => [{ code: c, ok, text }, ...l]);
+
+  useEffect(() => {
+    if (unknown && !parts.length) nilo<StockRow[]>("stock").then(setParts, fail);
+  }, [unknown, parts.length]);
 
   const submit = async (raw: string) => {
     const c = raw.trim().toUpperCase();
-    if (!c) return;
+    if (!c || c === unknown) return;
     setCode("");
     try {
-      if (mode === "receive") {
-        await nilo("receive", { json: { code: c } });
-        setLog((l) => [{ code: c, ok: true, text: t("scan.received") }, ...l]);
+      const found = await findUnit(c);
+      if (mode === "trace") {
+        if (!found) throw new Error(t("scan.unknown"));
+        setTrace(found);
+      } else if (found) {
+        note(c, true, `${found.unit.line.item.name} · ${t(`unitStatus.${found.unit.status}`)}`);
       } else {
-        setTrace(await nilo<Trace>(`trace?code=${encodeURIComponent(c)}`));
+        setUnknown(c);
+        setPartName("");
       }
     } catch (e) {
-      setLog((l) => [{ code: c, ok: false, text: e instanceof Error ? e.message : String(e) }, ...l]);
+      note(c, false, e instanceof Error ? e.message : String(e));
+    }
+    input.current?.focus();
+  };
+
+  const tag = async () => {
+    const part = parts.find((p) => p.name === partName);
+    if (!unknown || !part) return;
+    try {
+      await nilo("tag", { json: { barcode: unknown, itemId: part.item_id } });
+      note(unknown, true, `${part.name} · ${t("scan.tagged")}`);
+      setUnknown(null);
+      setParts([]);
+    } catch (e) {
+      note(unknown, false, e instanceof Error ? e.message : String(e));
     }
     input.current?.focus();
   };
@@ -360,11 +365,11 @@ function ScanTab() {
       <CardContent className="space-y-4 px-4 sm:px-6">
         <div className="grid grid-cols-2 gap-2 sm:flex sm:flex-wrap">
           <Button
-            variant={mode === "receive" ? "default" : "outline"}
+            variant={mode === "tag" ? "default" : "outline"}
             className={`${tap} h-auto min-h-11 whitespace-normal sm:min-h-9`}
-            onClick={() => setMode("receive")}
+            onClick={() => setMode("tag")}
           >
-            {t("scan.receive")}
+            {t("scan.tag")}
           </Button>
           <Button
             variant={mode === "trace" ? "default" : "outline"}
@@ -386,15 +391,53 @@ function ScanTab() {
           <Input
             ref={input}
             autoFocus
-            placeholder="NILO-000123"
+            placeholder="S617A08101 · NILO-000123"
             value={code}
             onChange={(e) => setCode(e.target.value)}
             className="h-12 font-mono text-lg"
           />
         </form>
-        <p className="text-xs text-muted-foreground">{t("scan.hint")}</p>
+        <p className="text-xs text-muted-foreground">{t(mode === "tag" ? "scan.tagHint" : "scan.hint")}</p>
         {camera && <CameraScanner onCode={(c) => submit(c)} />}
-        {mode === "receive" && log.length > 0 && (
+        {mode === "tag" && unknown && (
+          <form
+            className="space-y-2 rounded-md border border-amber-300 bg-amber-50 p-3"
+            onSubmit={(e) => {
+              e.preventDefault();
+              tag();
+            }}
+          >
+            <p className="text-sm">
+              <span className="font-mono font-semibold">{unknown}</span> · {t("scan.whichPart")}
+            </p>
+            <Input
+              list="nilo-tag-parts"
+              autoFocus
+              value={partName}
+              onChange={(e) => setPartName(e.target.value)}
+              placeholder={t("scan.partPlaceholder")}
+              className="h-11"
+            />
+            <datalist id="nilo-tag-parts">
+              {parts
+                .filter((p) => Number(p.available) > 0)
+                .map((p) => (
+                  <option key={p.item_id} value={p.name}>
+                    {qty(p.available, p.measure_unit)}
+                  </option>
+                ))}
+            </datalist>
+            <div className="flex gap-2">
+              <Button type="submit" className={tap} disabled={!parts.some((p) => p.name === partName)}>
+                {t("scan.save")}
+              </Button>
+              <Button type="button" variant="outline" className={tap} onClick={() => setUnknown(null)}>
+                {t("scan.cancel")}
+              </Button>
+            </div>
+          </form>
+        )}
+        {mode === "tag" && log.length > 0 && (
           <ul className="space-y-1 text-sm">
             {log.map((l, i) => (
               <li key={i} className={`break-words ${l.ok ? "text-green-700" : "text-red-700"}`}>
@@ -406,7 +449,8 @@ function ScanTab() {
         {mode === "trace" && trace && (
           <div className="space-y-2 text-sm">
             <p className="font-mono text-base font-semibold break-words">
-              {trace.unit.code} · {trace.unit.line.item.name}
+              {trace.unit.code}
+              {trace.unit.barcode ? ` · ${trace.unit.barcode}` : ""} · {trace.unit.line.item.name}
             </p>
             <p className="text-muted-foreground break-words">
               {t("scan.bought")}: {trace.unit.line.invoice.invoice_date} · {trace.unit.line.invoice.supplier ?? "—"}{" "}
@@ -441,57 +485,6 @@ function ScanTab() {
       </CardContent>
     </Card>
   );
-}
-
-type DetectorCtor = typeof import("barcode-detector/ponyfill").BarcodeDetector;
-
-// Native BarcodeDetector where it exists (Chrome/Android); iOS/Safari/Firefox lack it, so
-// load the zxing-wasm ponyfill on demand there.
-async function loadDetector(): Promise<DetectorCtor> {
-  const native = (window as Window & { BarcodeDetector?: DetectorCtor }).BarcodeDetector;
-  return native ?? (await import("barcode-detector/ponyfill")).BarcodeDetector;
-}
-
-function CameraScanner({ onCode }: { onCode: (code: string) => void }) {
-  const { t } = useTranslation("nilo");
-  const video = useRef<HTMLVideoElement>(null);
-  const [unsupported, setUnsupported] = useState(false);
-  const handler = useRef(onCode);
-  handler.current = onCode;
-
-  useEffect(() => {
-    let stream: MediaStream | null = null;
-    let last = "";
-    let stop = false;
-    Promise.all([loadDetector(), navigator.mediaDevices.getUserMedia({ video: { facingMode: "environment" } })])
-      .then(async ([Ctor, s]) => {
-        stream = s;
-        if (stop) {
-          s.getTracks().forEach((tr) => tr.stop());
-          return;
-        }
-        const detector = new Ctor({ formats: ["qr_code"] });
-        if (!video.current) return;
-        video.current.srcObject = s;
-        await video.current.play();
-        while (!stop) {
-          const [hit] = await detector.detect(video.current).catch(() => []);
-          if (hit && hit.rawValue !== last) {
-            last = hit.rawValue;
-            handler.current(hit.rawValue);
-          }
-          await new Promise((r) => setTimeout(r, 300));
-        }
-      })
-      .catch(() => setUnsupported(true));
-    return () => {
-      stop = true;
-      stream?.getTracks().forEach((tr) => tr.stop());
-    };
-  }, []);
-
-  if (unsupported) return <p className="text-sm text-amber-700">{t("scan.noCamera")}</p>;
-  return <video ref={video} className="w-full max-w-sm rounded-md border" muted playsInline />;
 }
 
 function StatementsTab({ me }: { me: NiloMe | null }) {

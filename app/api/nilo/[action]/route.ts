@@ -207,7 +207,7 @@ const READS: Record<string, Handler> = {
         .select(
           "*, line:nilo_invoice_lines(*, item:nilo_items(name, kind, measure_unit), invoice:nilo_invoices(*))",
         )
-        .eq("code", code)
+        .or(`code.eq."${code.replace(/"/g, "")}",barcode.eq."${code.replace(/"/g, "")}"`)
         .maybeSingle(),
     );
     if (!unit) throw new HttpError(404, `Unknown code ${code}`);
@@ -410,10 +410,11 @@ const WRITES: Record<string, Handler> = {
     return must(await s.db.rpc("nilo_generate_labels", { p_line: lineId }));
   },
 
-  receive: async (s, req) => {
-    const { code } = await req.json();
+  // Ties a part's own barcode (tyres carry one) to a shelf unit of the chosen part.
+  tag: async (s, req) => {
+    const { barcode, itemId } = await req.json();
     return must(
-      await s.db.rpc("nilo_receive", { p_code: code, p_user: s.email }),
+      await s.db.rpc("nilo_tag_barcode", { p_barcode: barcode, p_item: itemId }),
     );
   },
 

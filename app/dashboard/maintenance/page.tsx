@@ -43,6 +43,7 @@ import { vehicleService } from "@/services/vehicleService"
 import { technicianService } from "@/services/technicianService"
 import { partService } from "@/services/partService"
 import { nilo, type NiloMe, type StockRow } from "@/lib/nilo/client"
+import PartScanner from "@/components/nilo/part-scanner"
 import { neighbourReadings, validateOdometer } from "@/lib/maintenance/odometer"
 import { hrService } from "@/services/hrService"
 import { DriverPicker } from "@/components/driver-picker"
@@ -329,6 +330,8 @@ function MaintenanceContent() {
   const [dialogOpen, setDialogOpen] = useState(false);
   const [selectedParts, setSelectedParts] = useState<string[]>([]);
   const [selectedPartsQuantities, setSelectedPartsQuantities] = useState<Record<string, number>>({});
+  // Codes of scanned physical parts (tyre barcodes, NILO labels): Nilo takes exactly these units.
+  const [scannedCodes, setScannedCodes] = useState<string[]>([]);
   const [customParts, setCustomParts] = useState<CustomPartInput[]>([]);
   const [formErrors, setFormErrors] = useState<Record<string, boolean>>({});
   const [searchTerm, setSearchTerm] = useState("");
@@ -828,6 +831,7 @@ function MaintenanceContent() {
     setEditKeptParts(kept);
     setEditLegacy(legacy ? { cost: record.cost } : null);
     setSelectedParts(Object.keys(held));
+    setScannedCodes([]);
     setSelectedPartsQuantities(held);
     
     // Open the dialog
@@ -916,7 +920,7 @@ function MaintenanceContent() {
       .filter((name) => itemIdByName.has(name))
       .map((name) => ({ itemId: itemIdByName.get(name), quantity: selectedPartsQuantities[name] || 1 }));
     const setNiloParts = (recordId: string, parts: { itemId?: string; quantity: number }[] = niloParts) =>
-      nilo("record-parts", { json: { recordId, plate: vehicle.plate, parts } });
+      nilo("record-parts", { json: { recordId, plate: vehicle.plate, parts, codes: scannedCodes } });
 
     const recordToSave = {
       vehicle_id: vehicle.id,
@@ -999,6 +1003,7 @@ function MaintenanceContent() {
     });
     setSelectedParts([]);
     setSelectedPartsQuantities({});
+    setScannedCodes([]);
     setCustomParts(customParts.map(item => ({ ...item, value: '', showInput: false })));
     setFormErrors({});
     setIsEditMode(false);
@@ -1317,6 +1322,14 @@ function MaintenanceContent() {
                     )}
                   </span>
                 </div>
+                <PartScanner
+                  taken={scannedCodes}
+                  onPart={(name, code) => {
+                    setScannedCodes((prev) => [...prev, code]);
+                    setSelectedParts((prev) => (prev.includes(name) ? prev : [...prev, name]));
+                    setSelectedPartsQuantities((prev) => ({ ...prev, [name]: (prev[name] || 0) + 1 }));
+                  }}
+                />
                 {/* Search input for inventory items */}
                 <div className="relative mb-2">
                   <Search className="absolute left-2 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />

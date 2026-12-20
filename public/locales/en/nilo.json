@@ -75,16 +75,23 @@
     "removePage": "Remove page"
   },
   "scan": {
-    "receive": "Receive onto shelf",
     "trace": "Trace a part",
     "camera": "Camera",
     "hint": "Scan with a USB scanner or the camera, or type the code and press Enter.",
-    "received": "on the shelf",
     "bought": "Bought",
     "left": "left",
     "noCamera": "Could not open the camera. Allow camera access for this site, or use a USB scanner or type the code.",
     "date": "Date",
-    "user": "By"
+    "user": "By",
+    "tag": "Tag a part",
+    "tagHint": "Scan a part's own barcode (tyres have one) and say which part it is. Purchases are on the shelf as soon as they are approved.",
+    "unknown": "Nilo has not seen this code. Tag it first in “Tag a part”.",
+    "whichPart": "new barcode. Which part is this?",
+    "partPlaceholder": "Type the part name",
+    "tagged": "tagged, on the shelf",
+    "save": "Save",
+    "cancel": "Cancel",
+    "jobPlaceholder": "Scan a tyre or part barcode"
   },
   "statements": {
     "month": "Month",

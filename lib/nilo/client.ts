@@ -10,9 +10,42 @@ export async function nilo<T = unknown>(action: string, init?: RequestInit & { j
     }),
   });
   const body = await res.json().catch(() => ({}));
-  if (!res.ok) throw new Error(body.error ?? `Nilo request failed (${res.status})`);
+  if (!res.ok) throw Object.assign(new Error(body.error ?? `Nilo request failed (${res.status})`), { status: res.status });
   return body as T;
 }
+
+// One physical unit and its history, found by its NILO code or the part's own barcode.
+export type Trace = {
+  unit: {
+    code: string;
+    barcode: string | null;
+    status: string;
+    remaining: number;
+    line: {
+      unit_cost: number;
+      container_size: number | null;
+      item_id: string;
+      item: { name: string; measure_unit: string | null };
+      invoice: { supplier: string | null; invoice_no: string | null; invoice_date: string; origin: string };
+    };
+  };
+  movements: {
+    id: number;
+    type: string;
+    quantity: number;
+    company: string | null;
+    vehicle_plate: string | null;
+    user_email: string;
+    created_at: string;
+  }[];
+};
+
+// null when Nilo has never seen the code.
+export const findUnit = (code: string) =>
+  nilo<Trace>(`trace?code=${encodeURIComponent(code.trim().toUpperCase())}`).catch((e) => {
+    if (e.status === 404) return null;
+    throw e;
+  });
 
 export type StockRow = {
   item_id: string;
