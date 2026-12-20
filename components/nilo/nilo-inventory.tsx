@@ -15,6 +15,7 @@ import { fileUrl, findUnit, kz, nilo, type Invoice, type InvoiceLine as Line, ty
 import FinanceTab from "./finance/finance-tab";
 import CameraScanner from "./camera-scanner";
 import { Loading } from "./loading";
+import TagPrompt from "./tag-prompt";
 import NewPurchaseDialog from "./new-purchase-dialog";
 import { fail, link, qty, stack, tap } from "./ui";
 
@@ -316,14 +317,8 @@ function ScanTab() {
   const [camera, setCamera] = useState(false);
   // A barcode Nilo has not seen yet, waiting for someone to say which part it is.
   const [unknown, setUnknown] = useState<string | null>(null);
-  const [partName, setPartName] = useState("");
-  const [parts, setParts] = useState<StockRow[]>([]);
   const input = useRef<HTMLInputElement>(null);
   const note = (c: string, ok: boolean, text: string) => setLog((l) => [{ code: c, ok, text }, ...l]);
-
-  useEffect(() => {
-    if (unknown && !parts.length) nilo<StockRow[]>("stock").then(setParts, fail);
-  }, [unknown, parts.length]);
 
   const submit = async (raw: string) => {
     const c = raw.trim().toUpperCase();
@@ -338,24 +333,9 @@ function ScanTab() {
         note(c, true, `${found.unit.line.item.name} · ${t(`unitStatus.${found.unit.status}`)}`);
       } else {
         setUnknown(c);
-        setPartName("");
       }
     } catch (e) {
       note(c, false, e instanceof Error ? e.message : String(e));
-    }
-    input.current?.focus();
-  };
-
-  const tag = async () => {
-    const part = parts.find((p) => p.name === partName);
-    if (!unknown || !part) return;
-    try {
-      await nilo("tag", { json: { barcode: unknown, itemId: part.item_id } });
-      note(unknown, true, `${part.name} · ${t("scan.tagged")}`);
-      setUnknown(null);
-      setParts([]);
-    } catch (e) {
-      note(unknown, false, e instanceof Error ? e.message : String(e));
     }
     input.current?.focus();
   };
@@ -400,42 +380,16 @@ function ScanTab() {
         <p className="text-xs text-muted-foreground">{t(mode === "tag" ? "scan.tagHint" : "scan.hint")}</p>
         {camera && <CameraScanner onCode={(c) => submit(c)} />}
         {mode === "tag" && unknown && (
-          <form
-            className="space-y-2 rounded-md border border-amber-300 bg-amber-50 p-3"
-            onSubmit={(e) => {
-              e.preventDefault();
-              tag();
+          <TagPrompt
+            key={unknown}
+            barcode={unknown}
+            onTagged={(name) => {
+              note(unknown, true, `${name} · ${t("scan.tagged")}`);
+              setUnknown(null);
+              input.current?.focus();
             }}
-          >
-            <p className="text-sm">
-              <span className="font-mono font-semibold">{unknown}</span> · {t("scan.whichPart")}
-            </p>
-            <Input
-              list="nilo-tag-parts"
-              autoFocus
-              value={partName}
-              onChange={(e) => setPartName(e.target.value)}
-              placeholder={t("scan.partPlaceholder")}
-              className="h-11"
-            />
-            <datalist id="nilo-tag-parts">
-              {parts
-                .filter((p) => Number(p.available) > 0)
-                .map((p) => (
-                  <option key={p.item_id} value={p.name}>
-                    {qty(p.available, p.measure_unit)}
-                  </option>
-                ))}
-            </datalist>
-            <div className="flex gap-2">
-              <Button type="submit" className={tap} disabled={!parts.some((p) => p.name === partName)}>
-                {t("scan.save")}
-              </Button>
-              <Button type="button" variant="outline" className={tap} onClick={() => setUnknown(null)}>
-                {t("scan.cancel")}
-              </Button>
-            </div>
-          </form>
+            onCancel={() => setUnknown(null)}
+          />
         )}
         {mode === "tag" && log.length > 0 && (
           <ul className="space-y-1 text-sm">

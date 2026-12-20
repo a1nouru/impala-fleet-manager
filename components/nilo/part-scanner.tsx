@@ -7,9 +7,10 @@ import { Input } from "@/components/ui/input";
 import { useTranslation } from "@/hooks/useTranslation";
 import { findUnit } from "@/lib/nilo/client";
 import CameraScanner from "./camera-scanner";
+import TagPrompt from "./tag-prompt";
 
 // Scans one physical part (a tyre's own barcode or a NILO label) into a maintenance job, so
-// Nilo logs that exact unit against the vehicle. Reports the part's name and the scanned code.
+// Nilo logs that exact unit against the vehicle. A barcode never seen before is tagged here.
 export default function PartScanner({
   taken,
   onPart,
@@ -21,6 +22,11 @@ export default function PartScanner({
   const [code, setCode] = useState("");
   const [camera, setCamera] = useState(false);
   const [message, setMessage] = useState<{ ok: boolean; text: string } | null>(null);
+  const [unknown, setUnknown] = useState<string | null>(null);
+  const take = (name: string, c: string) => {
+    onPart(name, c);
+    setMessage({ ok: true, text: `${c} · ${name}` });
+  };
 
   const scan = async (raw: string) => {
     const c = raw.trim().toUpperCase();
@@ -28,11 +34,14 @@ export default function PartScanner({
     if (!c || taken.includes(c)) return;
     try {
       const found = await findUnit(c);
-      if (!found) throw new Error(`${c}: ${t("scan.unknown")}`);
+      if (!found) {
+        setMessage(null);
+        setUnknown(c);
+        return;
+      }
       const name = found.unit.line.item.name;
       if (found.unit.status !== "in_stock") throw new Error(`${c} · ${name}: ${t(`unitStatus.${found.unit.status}`)}`);
-      onPart(name, c);
-      setMessage({ ok: true, text: `${c} · ${name}` });
+      take(name, c);
     } catch (e) {
       setMessage({ ok: false, text: e instanceof Error ? e.message : String(e) });
     }
@@ -57,6 +66,17 @@ export default function PartScanner({
         </Button>
       </div>
       {camera && <CameraScanner onCode={scan} />}
+      {unknown && (
+        <TagPrompt
+          key={unknown}
+          barcode={unknown}
+          onTagged={(name) => {
+            take(name, unknown);
+            setUnknown(null);
+          }}
+          onCancel={() => setUnknown(null)}
+        />
+      )}
       {message && <p className={`text-xs break-words ${message.ok ? "text-green-700" : "text-red-700"}`}>{message.text}</p>}
     </div>
   );
