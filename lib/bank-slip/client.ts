@@ -19,8 +19,10 @@ export async function extractSlips(files: File[], signal?: AbortSignal): Promise
   const res = await fetch("/api/slip-extract", { method: "POST", body: formData, signal });
   const body = await res.json().catch(() => null);
 
-  if (!res.ok) {
-    throw new SlipReadError(body?.error || `Slip extraction failed (${res.status})`, res.status === 400 || res.status === 422);
+  // Once reading has started the real status is in the body (see keep-alive.ts)
+  const status: number = res.ok ? body?.status ?? 502 : res.status;
+  if (status !== 200) {
+    throw new SlipReadError(body?.error || `Slip extraction failed (${status})`, status === 400 || status === 422);
   }
   return { slips: body?.slips ?? [], unreadable: body?.unreadable ?? [] };
 }

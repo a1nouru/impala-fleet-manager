@@ -3,6 +3,8 @@ import Anthropic from "@anthropic-ai/sdk";
 import { zodOutputFormat } from "@anthropic-ai/sdk/helpers/zod";
 import { createClient } from "@/lib/supabase/server";
 import { parseSlipExtraction, slipExtractionWireSchema } from "@/lib/bank-slip/extraction-schema";
+import { keepAliveJson } from "@/lib/bank-slip/keep-alive";
+import type { FleetVehicle } from "@/lib/bank-slip/reading";
 
 // Node runtime so the ANTHROPIC_API_KEY runtime env var is available on Railway.
 export const runtime = "nodejs";
@@ -95,6 +97,15 @@ export async function POST(request: NextRequest) {
     const { data: fleet, error: fleetError } = await supabase.from("vehicles").select("id, plate");
     if (fleetError) throw new Error(`Could not load the vehicle list: ${fleetError.message}`);
 
+    return keepAliveJson(() => readSlips(content, files[0].name, fleet ?? []));
+  } catch (error) {
+    console.error("slip-extract error:", error);
+    return NextResponse.json({ error: error instanceof Error ? error.message : "Unknown error" }, { status: 500 });
+  }
+}
+
+async function readSlips(content: Anthropic.ContentBlockParam[], fallbackName: string, fleet: FleetVehicle[]) {
+  try {
     const client = new Anthropic();
     const response = await client.messages.parse({
       model: "claude-opus-5",
@@ -105,27 +116,16 @@ export async function POST(request: NextRequest) {
     });
 
     if (response.stop_reason === "refusal" || !response.parsed_output) {
-      return NextResponse.json(
-        { error: "Could not extract slip data from the uploaded documents." },
-        { status: 422 }
-      );
+      return { status: 422, body: { error: "Could not extract slip data from the uploaded documents." } };
     }
 
-    return NextResponse.json(parseSlipExtraction(response.parsed_output, files[0].name, fleet ?? []));
+    return { status: 200, body: parseSlipExtraction(response.parsed_output, fallbackName, fleet) };
   } catch (error) {
     console.error("slip-extract error:", error);
-    if (error instanceof Anthropic.AuthenticationError) {
-      return NextResponse.json({ error: "Slip verification API key is invalid." }, { status: 503 });
-    }
-    if (error instanceof Anthropic.RateLimitError) {
-      return NextResponse.json({ error: "Verification service is rate limited — try again shortly." }, { status: 429 });
-    }
-    if (error instanceof Anthropic.APIError) {
-      return NextResponse.json({ error: `Verification service error (${error.status}).` }, { status: 502 });
-    }
-    return NextResponse.json(
-      { error: error instanceof Error ? error.message : "Unknown error" },
-      { status: 500 }
-    );
+    const failed = (status: number, message: string) => ({ status, body: { error: message } });
+    if (error instanceof Anthropic.AuthenticationError) return failed(503, "Slip verification API key is invalid.");
+    if (error instanceof Anthropic.RateLimitError) return failed(429, "Verification service is rate limited — try again shortly.");
+    if (error instanceof Anthropic.APIError) return failed(502, `Verification service error (${error.status}).`);
+    return failed(500, error instanceof Error ? error.message : "Unknown error");
   }
 }
