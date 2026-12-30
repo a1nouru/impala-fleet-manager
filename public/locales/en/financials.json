@@ -507,6 +507,23 @@
       "actions": "Actions"
     }
   },
+  "slipReading": {
+    "title": "Not everything on the slips could be read",
+    "missing": "{{slip}}: can't read {{fields}}",
+    "unknownPlates": "{{slip}}: plate not recognised ({{plates}})",
+    "unreadablePage": "Page {{page}} is unreadable",
+    "nothingRead": "Nothing could be read in this file",
+    "howToFix": "The deposit can't be logged like this. Write each vehicle's plate on the slip, make sure the fields listed are visible and not covered, scan it again and replace the file.",
+    "field_amount": "the amount",
+    "field_date": "the date",
+    "field_reference": "the transaction number",
+    "field_account_number": "the account",
+    "field_plates": "the vehicle's plate",
+    "notSelected": "Plates on the slips that aren't in the selected reports: {{plates}}",
+    "notOnSlips": "Selected vehicles that aren't on any slip: {{plates}}",
+    "notSavedTitle": "Slip reading not saved",
+    "notSaved": "The slips were uploaded, but what was read from them wasn't saved. Tell the administrator. Don't log the deposit again."
+  },
   "slipVerification": {
     "reading": "Reading attached slips…",
     "failed": "Could not verify the slips automatically",
@@ -552,6 +569,7 @@
     "typeDeposito": "Cash deposit",
     "typeFechoTpa": "TPA (card)",
     "typeOther": "Other document",
+    "typeTransferencia": "Bank transfer",
     "wrongAccountShort": "Wrong account",
     "notCounted": "Not counted",
     "unmatchedShort": "Unmatched",

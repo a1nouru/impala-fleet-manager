@@ -3,15 +3,17 @@
 import { MobileFold } from "@/components/mobile/fold"
 import { useState, useEffect, useMemo, useRef } from "react";
 import { openStoredFile, signStoredUrls } from "@/lib/storage-url";
-import { extractSlips } from "@/lib/bank-slip/client";
+import { extractSlips, SlipReadError } from "@/lib/bank-slip/client";
 import { SLIP_VERIFICATION_ENABLED } from "@/lib/bank-slip/config";
-import { verifySlips, type CompanyExpenseLine, type ExtractedSlip, type ReportLine, type SlipVerification } from "@/lib/bank-slip/verify";
+import { plateDifferences, slipProblems, type SlipExtraction, type SlipProblem } from "@/lib/bank-slip/reading";
+import { verifySlips, type CompanyExpenseLine, type ReportLine, type SlipVerification } from "@/lib/bank-slip/verify";
 import { SlipVerificationPanel, type SlipExtractionStatus } from "@/components/slip-verification-panel";
+import { SlipReadingProblems } from "@/components/slip-reading-problems";
 import { SlipVerificationDetail, type DetailReport } from "@/components/slip-verification-detail";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Loader2, PlusCircle, Edit, CalendarIcon, Filter, Banknote, Paperclip, Eye, Trash2, ChevronDown, ChevronRight, Edit3, CheckCircle2, XCircle } from "lucide-react";
-import { financialService, BankDeposit, DailyReport } from "@/services/financialService";
+import { financialService, BankDeposit, BankDepositSlip, DailyReport } from "@/services/financialService";
 import { toast } from "@/components/ui/use-toast";
 import { useTranslation } from "@/hooks/useTranslation";
 import {
@@ -136,6 +138,8 @@ const groupReportsByDate = (reports: DailyReport[], excludedCategories: string[]
   })).sort((a, b) => new Date(b.date).getTime() - new Date(a.date).getTime());
 };
 
+const NO_SLIPS: SlipExtraction = { slips: [], unreadable: [] };
+
 export default function BankDepositsPage() {
   const { user } = useAuth();
   const { t } = useTranslation('financials');
@@ -197,7 +201,11 @@ export default function BankDepositsPage() {
   // extracted amounts but never edit them)
   const [slipStatus, setSlipStatus] = useState<SlipExtractionStatus>("idle");
   const [slipError, setSlipError] = useState<string | null>(null);
-  const [extractedSlips, setExtractedSlips] = useState<ExtractedSlip[]>([]);
+  const [extraction, setExtraction] = useState<SlipExtraction>(NO_SLIPS);
+  const extractedSlips = extraction.slips;
+  // The files themselves were refused (as opposed to the service being down)
+  const [slipRejected, setSlipRejected] = useState(false);
+  const [addSlipProblems, setAddSlipProblems] = useState<SlipProblem[]>([]);
   const slipFilesKeyRef = useRef<string>("");
   // Company expenses recorded around the deposit date: candidates the
   // accountant may explicitly tick to explain a gap (never auto-applied).
@@ -256,7 +264,6 @@ export default function BankDepositsPage() {
   // changes. Keyed by name+size so re-renders don't re-trigger calls; debounced
   // so attaching several files in a row costs one extraction.
   useEffect(() => {
-    if (!SLIP_VERIFICATION_ENABLED) return;
     const key = bankSlipFiles.map((f) => `${f.name}:${f.size}`).join("|");
     if (key === slipFilesKeyRef.current) return;
     slipFilesKeyRef.current = key;
@@ -264,21 +271,27 @@ export default function BankDepositsPage() {
     if (bankSlipFiles.length === 0) {
       setSlipStatus("idle");
       setSlipError(null);
-      setExtractedSlips([]);
+      setSlipRejected(false);
+      setExtraction(NO_SLIPS);
       return;
     }
 
+    // Set right away, so nothing can be saved in the pause before reading starts
+    setSlipStatus("extracting");
+    setSlipError(null);
+    setSlipRejected(false);
+    setExtraction(NO_SLIPS);
+
     const controller = new AbortController();
     const timer = setTimeout(async () => {
-      setSlipStatus("extracting");
-      setSlipError(null);
       try {
-        const slips = await extractSlips(bankSlipFiles, controller.signal);
-        setExtractedSlips(slips);
+        const result = await extractSlips(bankSlipFiles, controller.signal);
+        if (controller.signal.aborted) return;
+        setExtraction(result);
         setSlipStatus("done");
       } catch (error) {
         if (controller.signal.aborted) return;
-        setExtractedSlips([]);
+        setSlipRejected(error instanceof SlipReadError && error.rejected);
         setSlipStatus("error");
         setSlipError(error instanceof Error ? error.message : String(error));
       }
@@ -324,11 +337,17 @@ export default function BankDepositsPage() {
     };
   }, [newDeposit.deposit_date]);
 
+  // What still can't be read on the attached slips. Blocks saving.
+  const slipReadProblems = useMemo(
+    () => (slipStatus === "done" ? slipProblems(extraction, bankSlipFiles.map((f) => f.name)) : []),
+    [slipStatus, extraction, bankSlipFiles]
+  );
+
   // Deterministic comparison of extracted slips vs the selected reports'
   // per-vehicle net balances. Recomputes locally on any selection change —
   // no further extraction calls needed.
   const slipVerification: SlipVerification | null = useMemo(() => {
-    if (slipStatus !== "done" || selectedReports.length === 0) return null;
+    if (slipStatus !== "done" || slipReadProblems.length > 0 || selectedReports.length === 0) return null;
     const lines: ReportLine[] = selectedReports.flatMap((reportId) => {
       const report = undepositedReports.find((r) => r.id === reportId);
       if (!report) return [];
@@ -344,7 +363,13 @@ export default function BankDepositsPage() {
       expectedGroup: vehicleType,
       regularAccounts: [REGULAR_CASH_ACCOUNT, REGULAR_TPA_ACCOUNT],
     });
-  }, [slipStatus, extractedSlips, selectedReports, undepositedReports, excludeFilter, newDeposit.amount, d1Expenses, selectedExpenseIds, vehicleType]);
+  }, [slipStatus, slipReadProblems, extractedSlips, selectedReports, undepositedReports, excludeFilter, newDeposit.amount, d1Expenses, selectedExpenseIds, vehicleType]);
+
+  const plateCheck = useMemo(() => {
+    if (!slipVerification) return null;
+    const diff = plateDifferences(extractedSlips, slipVerification.reports.map((r) => r.plate));
+    return diff.notSelected.length > 0 || diff.notOnSlips.length > 0 ? diff : null;
+  }, [slipVerification, extractedSlips]);
 
   // Selected reports flattened for the right-pane focus view.
   const selectedReportDetails: DetailReport[] = useMemo(() => {
@@ -598,6 +623,15 @@ export default function BankDepositsPage() {
       return;
     }
 
+    if (slipStatus === "extracting" || slipRejected || slipReadProblems.length > 0) {
+      toast({
+        title: t("messages.validationError"),
+        description: t("slipReading.howToFix"),
+        variant: "destructive",
+      });
+      return;
+    }
+
     try {
     setIsSubmitting(true);
       
@@ -608,13 +642,14 @@ export default function BankDepositsPage() {
         created_by: user?.email,
       };
 
-      await financialService.createBankDepositWithFile(
+      const deposit = await financialService.createBankDepositWithFile(
         depositData,
         selectedReports,
         bankSlipFiles,
         slipVerification,
         vehicleType
       );
+      await saveSlipReadings(deposit.id, deposit.bank_deposit_slips || [], extractedSlips);
 
       toast({
         title: t("messages.success"),
@@ -637,6 +672,24 @@ export default function BankDepositsPage() {
     }
   };
 
+  // The deposit is already logged at this point, so a failure here is reported
+  // rather than thrown: retrying the whole form would log it twice.
+  const saveSlipReadings = async (depositId: string, slips: BankDepositSlip[], readings: SlipExtraction["slips"]) => {
+    if (readings.length > 0) {
+      try {
+        await financialService.saveSlipReadings(depositId, slips, readings);
+        return;
+      } catch (error) {
+        console.error("❌ Error saving slip readings:", error);
+      }
+    }
+    toast({
+      title: t("slipReading.notSavedTitle"),
+      description: t("slipReading.notSaved"),
+      variant: "destructive",
+    });
+  };
+
   const resetDepositForm = () => {
     setVehicleType("regular");
     setNewDeposit({
@@ -650,7 +703,8 @@ export default function BankDepositsPage() {
     setBankSlipFiles([]);
     setSlipStatus("idle");
     setSlipError(null);
-    setExtractedSlips([]);
+    setSlipRejected(false);
+    setExtraction(NO_SLIPS);
     setSelectedExpenseIds([]);
     setFocusSelected(false);
     slipFilesKeyRef.current = "";
@@ -693,6 +747,7 @@ export default function BankDepositsPage() {
   };
 
   const removeAdditionalSlipFile = (index: number) => {
+    setAddSlipProblems([]);
     setAdditionalSlipFiles(prev => prev.filter((_, i) => i !== index));
   };
 
@@ -724,6 +779,7 @@ export default function BankDepositsPage() {
       }
       
       // Add files to existing ones
+      setAddSlipProblems([]);
       setAdditionalSlipFiles(prev => [...prev, ...files]);
     }
   };
@@ -741,7 +797,23 @@ export default function BankDepositsPage() {
     try {
       setIsSubmitting(true);
       
-      await financialService.addSlipsToDeposit(addSlipsDeposit.id, additionalSlipFiles);
+      // Same rule as a new deposit: read first, upload only what is readable
+      let readings: SlipExtraction = NO_SLIPS;
+      try {
+        readings = await extractSlips(additionalSlipFiles);
+      } catch (error) {
+        if (error instanceof SlipReadError && error.rejected) {
+          setAddSlipProblems(additionalSlipFiles.map((f) => ({ kind: "nothing_read", source_file: f.name })));
+          return;
+        }
+        console.error("❌ Slip reading service unavailable:", error);
+      }
+      const problems = readings === NO_SLIPS ? [] : slipProblems(readings, additionalSlipFiles.map((f) => f.name));
+      setAddSlipProblems(problems);
+      if (problems.length > 0) return;
+
+      const uploaded = await financialService.addSlipsToDeposit(addSlipsDeposit.id, additionalSlipFiles);
+      await saveSlipReadings(addSlipsDeposit.id, uploaded, readings.slips);
       
       toast({
         title: t("messages.success"),
@@ -770,6 +842,7 @@ export default function BankDepositsPage() {
   const handleOpenAddSlipsDialog = (deposit: BankDeposit) => {
     setAddSlipsDeposit(deposit);
     setAdditionalSlipFiles([]);
+    setAddSlipProblems([]);
     setAddSlipsDialogOpen(true);
   };
 
@@ -1167,7 +1240,19 @@ export default function BankDepositsPage() {
                             ))}
                           </div>
                         )}
-                        <SlipVerificationPanel
+                        <SlipReadingProblems problems={slipReadProblems} />
+                        {plateCheck && (
+                          <div className="space-y-1 rounded-md border border-amber-200 bg-amber-50 p-3 text-xs text-amber-800">
+                            {plateCheck.notSelected.length > 0 && (
+                              <p>{t("slipReading.notSelected", { plates: plateCheck.notSelected.join(", ") })}</p>
+                            )}
+                            {plateCheck.notOnSlips.length > 0 && (
+                              <p>{t("slipReading.notOnSlips", { plates: plateCheck.notOnSlips.join(", ") })}</p>
+                            )}
+                          </div>
+                        )}
+                        {slipReadProblems.length === 0 && <SlipVerificationPanel
+                          blocksSaving={SLIP_VERIFICATION_ENABLED}
                           status={slipStatus}
                           error={slipError}
                           slips={extractedSlips}
@@ -1179,7 +1264,7 @@ export default function BankDepositsPage() {
                               prev.includes(id) ? prev.filter((x) => x !== id) : [...prev, id]
                             )
                           }
-                        />
+                        />}
                       </div>
                     </div>
                   </div>
@@ -1397,7 +1482,7 @@ export default function BankDepositsPage() {
                         </Button>
                         <Button 
                             onClick={handleSubmit} 
-                            disabled={isSubmitting || selectedReports.length === 0 || bankSlipFiles.length === 0 || slipStatus === "extracting" || (slipVerification !== null && slipVerification.status === "unverified")} 
+                            disabled={isSubmitting || selectedReports.length === 0 || bankSlipFiles.length === 0 || slipStatus === "extracting" || slipRejected || slipReadProblems.length > 0 || (SLIP_VERIFICATION_ENABLED && slipVerification !== null && slipVerification.status === "unverified")} 
                             className="bg-black hover:bg-gray-800 text-white w-full sm:w-auto"
                         >
                         {isSubmitting && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
@@ -1942,6 +2027,7 @@ export default function BankDepositsPage() {
               </div>
             )}
           </div>
+          <SlipReadingProblems problems={addSlipProblems} />
           <DialogFooter className="flex gap-2">
             <Button variant="outline" onClick={() => setAddSlipsDialogOpen(false)}>
               {t("buttons.cancel")}

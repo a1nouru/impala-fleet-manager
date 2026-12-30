@@ -1,9 +1,18 @@
-import type { ExtractedSlip } from "./verify";
+import type { SlipExtraction } from "./reading";
+
+// "rejected": the files themselves are the problem, so a better copy is
+// needed. Anything else means the reading service is down, which must not
+// stop the accountant from logging a deposit.
+export class SlipReadError extends Error {
+  constructor(message: string, readonly rejected: boolean) {
+    super(message);
+  }
+}
 
 // Uploads the attached slip files to the server-side extraction route, which
 // reads them with Claude and returns structured slip data. The browser never
 // sees the API key and never post-processes the amounts.
-export async function extractSlips(files: File[], signal?: AbortSignal): Promise<ExtractedSlip[]> {
+export async function extractSlips(files: File[], signal?: AbortSignal): Promise<SlipExtraction> {
   const formData = new FormData();
   for (const file of files) formData.append("files", file);
 
@@ -11,7 +20,7 @@ export async function extractSlips(files: File[], signal?: AbortSignal): Promise
   const body = await res.json().catch(() => null);
 
   if (!res.ok) {
-    throw new Error(body?.error || `Slip extraction failed (${res.status})`);
+    throw new SlipReadError(body?.error || `Slip extraction failed (${res.status})`, res.status === 400 || res.status === 422);
   }
-  return (body?.slips || []) as ExtractedSlip[];
+  return { slips: body?.slips ?? [], unreadable: body?.unreadable ?? [] };
 }

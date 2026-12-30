@@ -52,7 +52,9 @@ export function SlipVerificationDetail({ reports, slips, verification }: SlipVer
       ? t("slipVerification.typeDeposito")
       : type === "fecho_tpa"
         ? t("slipVerification.typeFechoTpa")
-        : t("slipVerification.typeOther");
+        : type === "transferencia"
+          ? t("slipVerification.typeTransferencia")
+          : t("slipVerification.typeOther");
 
   return (
     <div className="space-y-4 p-2 sm:p-4">

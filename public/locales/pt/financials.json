@@ -528,6 +528,23 @@
       "actions": "Ações"
     }
   },
+  "slipReading": {
+    "title": "Não foi possível ler tudo nos talões",
+    "missing": "{{slip}}: não é possível ler {{fields}}",
+    "unknownPlates": "{{slip}}: matrícula não reconhecida ({{plates}})",
+    "unreadablePage": "A página {{page}} está ilegível",
+    "nothingRead": "Nada foi lido neste ficheiro",
+    "howToFix": "O depósito não pode ser registado assim. Escreva no talão a matrícula de cada viatura, confirme que os campos indicados estão visíveis e não tapados, digitalize de novo e substitua o ficheiro.",
+    "field_amount": "o valor",
+    "field_date": "a data",
+    "field_reference": "o número da operação",
+    "field_account_number": "a conta",
+    "field_plates": "a matrícula da viatura",
+    "notSelected": "Matrículas nos talões que não estão nos relatórios selecionados: {{plates}}",
+    "notOnSlips": "Viaturas selecionadas que não aparecem em nenhum talão: {{plates}}",
+    "notSavedTitle": "Leitura dos talões não guardada",
+    "notSaved": "Os talões foram carregados, mas a leitura automática não ficou guardada. Avise o administrador. Não registe o depósito outra vez."
+  },
   "slipVerification": {
     "reading": "A ler os talões anexados…",
     "failed": "Não foi possível verificar os talões automaticamente",
@@ -573,6 +590,7 @@
     "typeDeposito": "Depósito em numerário",
     "typeFechoTpa": "TPA (cartão)",
     "typeOther": "Outro documento",
+    "typeTransferencia": "Transferência bancária",
     "wrongAccountShort": "Conta errada",
     "notCounted": "Não contabilizado",
     "unmatchedShort": "Sem correspondência",

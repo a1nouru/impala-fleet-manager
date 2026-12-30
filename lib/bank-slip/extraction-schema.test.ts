@@ -3,7 +3,7 @@ import { parseSlipExtraction } from "./extraction-schema";
 
 describe("parseSlipExtraction", () => {
   it("accepts a well-formed extraction payload", () => {
-    const parsed = parseSlipExtraction(
+    const { slips: parsed } = parseSlipExtraction(
       {
         slips: [
           {
@@ -24,7 +24,7 @@ describe("parseSlipExtraction", () => {
   });
 
   it("prefers a per-slip source_file over the fallback when present", () => {
-    const parsed = parseSlipExtraction(
+    const { slips: parsed } = parseSlipExtraction(
       {
         slips: [
           { slip_type: "deposito", amount: 100, date: null, reference: null, account_number: null, source_file: "page2.pdf" },
@@ -37,7 +37,7 @@ describe("parseSlipExtraction", () => {
   });
 
   it("coerces an unknown slip_type to 'other'", () => {
-    const parsed = parseSlipExtraction(
+    const { slips: parsed } = parseSlipExtraction(
       { slips: [{ slip_type: "recibo", amount: 100, date: null, reference: null, account_number: null }] },
       "a.jpg"
     );
@@ -50,5 +50,15 @@ describe("parseSlipExtraction", () => {
       parseSlipExtraction({ slips: [{ slip_type: "deposito", amount: "abc", date: null, reference: null, account_number: null }] }, "a.pdf")
     ).toThrow();
     expect(() => parseSlipExtraction({ nope: true }, "a.pdf")).toThrow();
+  });
+
+  it("keeps an unreadable amount as a problem instead of failing or guessing", () => {
+    const { slips } = parseSlipExtraction(
+      { slips: [{ slip_type: "deposito", amount: null, date: "2026-12-30", reference: "1", account_number: "2", plates: ["79-88"] }] },
+      "a.pdf",
+      [{ id: "v", plate: "LDA-79-88-AI" }]
+    );
+    expect(slips[0].missing).toEqual(["amount"]);
+    expect(slips[0].vehicles).toEqual([{ id: "v", plate: "LDA-79-88-AI" }]);
   });
 });

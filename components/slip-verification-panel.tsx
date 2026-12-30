@@ -14,6 +14,8 @@ interface SlipVerificationPanelProps {
   error?: string | null;
   slips: ExtractedSlip[];
   verification: SlipVerification | null;
+  // Off on deployments where the kill switch disables the matching block
+  blocksSaving?: boolean;
   // Company expenses on/around the deposit date the accountant may tick to
   // explain a gap. Never applied automatically — explaining a mismatch is an
   // explicit human decision over deterministic system records.
@@ -32,6 +34,7 @@ export function SlipVerificationPanel({
   error,
   slips,
   verification,
+  blocksSaving = true,
   candidateExpenses = [],
   selectedExpenseIds = [],
   onToggleExpense,
@@ -232,7 +235,7 @@ export function SlipVerificationPanel({
             {v.residual > 0
               ? t("slipVerification.residualShort", { amount: formatAOA(v.residual) })
               : t("slipVerification.residualExcess", { amount: formatAOA(Math.abs(v.residual)) })}{" "}
-            <span className="font-semibold">{t("slipVerification.saveBlocked")}</span>
+            {blocksSaving && <span className="font-semibold">{t("slipVerification.saveBlocked")}</span>}
           </span>
         </div>
       )}

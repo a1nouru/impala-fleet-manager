@@ -1,5 +1,6 @@
 import { createClient } from '@/lib/supabase/client';
 import type { SlipVerification } from '@/lib/bank-slip/verify';
+import { isPlausibleDate, type SlipReading } from '@/lib/bank-slip/reading';
 
 const supabase = createClient();
 
@@ -650,6 +651,30 @@ export const financialService = {
     });
 
     return Promise.all(uploadPromises);
+  },
+
+  /**
+   * Stores what was read off the slips, linked to the uploaded files and the
+   * vehicles written on them. All rows are saved together or not at all.
+   */
+  async saveSlipReadings(depositId: string, slips: BankDepositSlip[], readings: SlipReading[]): Promise<void> {
+    const { error } = await supabase.rpc('save_bank_slip_readings', {
+      p_deposit_id: depositId,
+      p_readings: readings.map((r) => ({
+        slip_id: slips.find((s) => s.file_name === r.source_file)?.id ?? null,
+        slip_type: r.slip_type,
+        cash_voucher: r.cash_voucher,
+        amount: r.amount,
+        slip_date: isPlausibleDate(r.date) ? r.date : null,
+        production_date: isPlausibleDate(r.production_date) ? r.production_date : null,
+        reference: r.reference,
+        account_number: r.account_number,
+        plates_written: r.plates_written,
+        vehicle_ids: r.vehicles.map((v) => v.id),
+        raw_text: r.raw_text,
+      })),
+    });
+    if (error) throw error;
   },
 
   /**

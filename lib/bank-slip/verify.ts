@@ -2,7 +2,7 @@
 // (app/api/slip-extract); every comparison decision happens here so a
 // hallucinated or misread amount can never be "made to match".
 
-export type SlipType = "deposito" | "fecho_tpa" | "other";
+export type SlipType = "deposito" | "fecho_tpa" | "transferencia" | "other";
 
 export interface ExtractedSlip {
   slip_type: SlipType;
@@ -82,6 +82,13 @@ const sameAccount = (a: string, b: string): boolean => {
   return na.endsWith(nb) || nb.endsWith(na);
 };
 
+// A transfer receipt prints the IBAN, which carries the customer number (the
+// first eight digits of the account) but not the account itself.
+const sameCustomer = (iban: string, account: string): boolean => {
+  const customer = account.replace(/\D/g, "").replace(/^0+/, "").slice(0, 8);
+  return customer.length === 8 && iban.replace(/\D/g, "").includes(customer);
+};
+
 export function verifySlips(
   reports: ReportLine[],
   slips: ExtractedSlip[],
@@ -153,7 +160,8 @@ export function verifySlips(
   if (groupCheck && knownAccounts.length > 0) {
     slips.forEach((s, i) => {
       if (s.slip_type === "other" || !s.account_number) return;
-      const isRegularAccount = knownAccounts.some((acc) => sameAccount(s.account_number!, acc));
+      const same = s.slip_type === "transferencia" ? sameCustomer : sameAccount;
+      const isRegularAccount = knownAccounts.some((acc) => same(s.account_number!, acc));
       if (groupCheck.expectedGroup === "regular" && !isRegularAccount) wrongAccountSlipIndexes.push(i);
       if (groupCheck.expectedGroup === "agaseke" && isRegularAccount) wrongAccountSlipIndexes.push(i);
     });
